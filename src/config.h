@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
@@ -52,6 +52,7 @@ struct Settings {
   uint8_t  rotRight    = 0;
   uint8_t  defaultMood = MOOD_NORMAL;
   bool     blush       = true; // rumieńce przy szczęśliwej minie
+  uint8_t  quirks      = 50;   // charakter: jak często wybryki (0 = wyłączone)
 
   // --- sieć ---
   char     hostname[32]  = "panda";

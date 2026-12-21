@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panda – instalator</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+body{font:16px/1.6 -apple-system,system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 18px;color:#1d1d1f;background:#f4f1ec}
+@media(prefers-color-scheme:dark){body{color:#ececf0;background:#16171a}}
+h1{font-size:26px;margin-bottom:4px}.sub{opacity:.7;margin-top:0}
+ol{padding-left:20px}li{margin:6px 0}
+.box{background:rgba(127,127,127,.12);border-radius:14px;padding:18px;margin:22px 0;text-align:center}
+small{opacity:.7}
+</style></head><body>
+<h1>🐼 Panda – animowane oczy</h1>
+<p class="sub">Instalacja firmware na ESP32-S3 prosto z przeglądarki.</p>
+<ol>
+<li>Otwórz tę stronę w <b>Chrome</b> albo <b>Edge</b> (Safari nie obsługuje USB).</li>
+<li>Podłącz płytkę ESP32-S3 kablem USB-C.</li>
+<li>Kliknij <b>Zainstaluj</b>, wybierz port (zwykle „USB JTAG/serial debug unit”) i potwierdź.</li>
+</ol>
+<div class="box">
+<esp-web-install-button manifest="manifest.json">
+<span slot="unsupported">Ta przeglądarka nie obsługuje Web Serial – użyj Chrome lub Edge na komputerze.</span>
+</esp-web-install-button>
+<p><small id="ver"></small></p>
+</div>
+<p><b>Nie widać portu albo instalacja się zatrzymuje?</b> Przytrzymaj przycisk <b>BOOT</b>, naciśnij i puść <b>RST</b>, puść <b>BOOT</b> i spróbuj jeszcze raz. Po instalacji naciśnij <b>RST</b>.</p>
+<p>Po uruchomieniu na ekranach pojawi się <b>„Wi-Fi: Panda-Setup”</b>. Połącz się z tą siecią i skonfiguruj Wi-Fi.</p>
+<script>fetch('manifest.json').then(r=>r.json()).then(m=>document.getElementById('ver').textContent='Wersja '+m.version)</script>
+</body></html>

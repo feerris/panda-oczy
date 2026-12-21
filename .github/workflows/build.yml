@@ -5,6 +5,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,20 +27,71 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Instalacja PlatformIO
-        run: pip install platformio
+      - name: Instalacja narzędzi
+        run: pip install platformio "esptool<5"
 
       - name: Kompilacja
         run: pio run -e panda
 
-      - name: firmware.bin do pobrania
+      - name: Plik do pierwszego wgrania (firmware-factory.bin)
+        run: |
+          B=.pio/build/panda
+          BOOTAPP=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
+          esptool.py --chip esp32s3 merge_bin -o $B/firmware-factory.bin \
+            --flash_mode keep --flash_freq keep --flash_size 4MB \
+            0x0 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$BOOTAPP" 0x10000 $B/firmware.bin
+          ls -la $B/*.bin
+
+      - name: Strona instalatora
+        run: |
+          VER=$(grep -oP 'FW_VERSION "\K[^"]+' src/config.h)
+          mkdir -p _site
+          cp instalator/index.html _site/
+          cp .pio/build/panda/firmware-factory.bin .pio/build/panda/firmware.bin _site/
+          cat > _site/manifest.json <<JSON
+          {
+            "name": "Panda – animowane oczy",
+            "version": "$VER",
+            "new_install_prompt_erase": true,
+            "builds": [
+              { "chipFamily": "ESP32-S3", "parts": [ { "path": "firmware-factory.bin", "offset": 0 } ] }
+            ]
+          }
+          JSON
+
+      - name: Pliki do pobrania
         uses: actions/upload-artifact@v4
         with:
           name: panda-firmware-${{ github.sha }}
-          path: .pio/build/panda/firmware.bin
+          path: |
+            .pio/build/panda/firmware.bin
+            .pio/build/panda/firmware-factory.bin
+
+      - name: Paczka strony
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
 
       - name: Wydanie (tylko dla tagów v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: .pio/build/panda/firmware.bin
+          files: |
+            .pio/build/panda/firmware.bin
+            .pio/build/panda/firmware-factory.bin
+
+  # Publikacja instalatora na GitHub Pages.
+  # Wymaga włączenia Pages: Settings → Pages → Source: GitHub Actions.
+  # Gdy Pages nie jest włączone, ten krok jest pomijany bez błędu.
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

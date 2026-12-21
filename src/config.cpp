@@ -72,6 +72,7 @@ void settingsLoad() {
   settings.rotRight    = prefs.getUChar("rotR",   settings.rotRight);
   settings.defaultMood = prefs.getUChar("defM",   settings.defaultMood);
   settings.blush       = prefs.getBool("blush",   settings.blush);
+  settings.quirks      = prefs.getUChar("quirk",  settings.quirks);
   loadStr("host",  settings.hostname,  sizeof(settings.hostname));
   loadStr("ppass", settings.panelPass, sizeof(settings.panelPass));
   loadStr("mHost", settings.mqttHost,  sizeof(settings.mqttHost));
@@ -103,6 +104,7 @@ void settingsSave() {
   prefs.putUChar("rotR",  settings.rotRight);
   prefs.putUChar("defM",  settings.defaultMood);
   prefs.putBool("blush",  settings.blush);
+  prefs.putUChar("quirk", settings.quirks);
   prefs.putString("host",  settings.hostname);
   prefs.putString("ppass", settings.panelPass);
   prefs.putString("mHost", settings.mqttHost);

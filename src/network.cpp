@@ -52,6 +52,33 @@ void netResetWifi() {
   ESP.restart();
 }
 
+// ---------------------------------------------------------------- kierunek spojrzenia
+
+// "lewo", "prawo", "gora", "dol", "srodek" (patrząc na pandę) albo JSON {"x":..,"y":..,"sekundy":..}
+static bool parseLook(const String& msg, float& x, float& y, float& secs) {
+  String k = msg;
+  secs = 3;
+  JsonDocument d;
+  if (!deserializeJson(d, msg) && d.is<JsonObject>()) {
+    secs = d["sekundy"] | 3.0f;
+    if (d["x"].is<float>() || d["y"].is<float>()) {
+      x = d["x"] | 0.0f;
+      y = d["y"] | 0.0f;
+      return true;
+    }
+    k = String((const char*)(d["kierunek"] | ""));
+  }
+  k.toLowerCase();
+  k.trim();
+  x = 0; y = 0;
+  if (k.indexOf("lew") >= 0) x = -1;
+  if (k.indexOf("praw") >= 0) x = 1;
+  if (k.indexOf("gor") >= 0 || k.indexOf("gór") >= 0) y = -0.8f;
+  if (k.indexOf("dol") >= 0 || k.indexOf("dół") >= 0) y = 0.8f;
+  if (x == 0 && y == 0 && k.indexOf("srod") < 0 && k.indexOf("środ") < 0) return false;
+  return true;
+}
+
 // ---------------------------------------------------------------- MQTT
 
 static void publishDiscovery() {
@@ -109,6 +136,19 @@ static void publishDiscovery() {
     mqtt.publish((String("homeassistant/button/") + deviceId + "/mrugnij/config").c_str(),
                  (const uint8_t*)buf, n, true);
   }
+  {  // button: puść oczko
+    JsonDocument d;
+    d["name"] = "Puść oczko";
+    d["uniq_id"] = deviceId + "_oczko";
+    d["obj_id"] = String(settings.baseTopic) + "_oczko";
+    d["cmd_t"] = topic("oczko");
+    d["avty_t"] = avty;
+    d["icon"] = "mdi:emoticon-wink-outline";
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/button/") + deviceId + "/oczko/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
   {  // sensor: aktualnie widoczna mina (z chwilowymi)
     JsonDocument d;
     d["name"] = "Widoczna mina";
@@ -144,6 +184,11 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
     styleDirty = true;
   } else if (tp == topic("mrugnij")) {
     eyesBlink();
+  } else if (tp == topic("oczko")) {
+    eyesWink();
+  } else if (tp == topic("spojrz")) {
+    float x, y, secs;
+    if (parseLook(msg, x, y, secs)) eyesLookAt(x, y, (uint32_t)(max(secs, 0.3f) * 1000));
   } else if (tp == topic("zdarzenie")) {
     // {"mina":"szczesliwa","sekundy":5}  albo samo "szczesliwa"
     JsonDocument d;
@@ -184,6 +229,8 @@ static void mqttLoop() {
     mqtt.subscribe(topic("mina/set").c_str());
     mqtt.subscribe(topic("mrugnij").c_str());
     mqtt.subscribe(topic("styl/set").c_str());
+    mqtt.subscribe(topic("oczko").c_str());
+    mqtt.subscribe(topic("spojrz").c_str());
     styleDirty = true;
     mqtt.subscribe(topic("zdarzenie").c_str());
     publishDiscovery();
@@ -240,6 +287,7 @@ static void sendState() {
   c["rotRight"] = settings.rotRight;
   c["defaultMood"] = MOOD_IDS[settings.defaultMood];
   c["blush"] = settings.blush;
+  c["quirks"] = settings.quirks;
 
   JsonObject n = d["net"].to<JsonObject>();
   n["hostname"] = settings.hostname;
@@ -289,6 +337,7 @@ static void handleConfig() {
   if (d["blinkEvery"].is<int>()) settings.blinkEvery = clampU8(d["blinkEvery"], 1, 30);
   if (d["lookAmount"].is<int>()) settings.lookAmount = clampU8(d["lookAmount"], 0, 100);
   if (d["blush"].is<bool>())     settings.blush = d["blush"];
+  if (d["quirks"].is<int>())     settings.quirks = clampU8(d["quirks"], 0, 100);
   bool rot = false;
   if (d["rotLeft"].is<int>())  { settings.rotLeft = clampU8(d["rotLeft"], 0, 3); rot = true; }
   if (d["rotRight"].is<int>()) { settings.rotRight = clampU8(d["rotRight"], 0, 3); rot = true; }
@@ -349,6 +398,19 @@ static void setupRoutes() {
   server.on("/api/blink", HTTP_POST, []() {
     if (!checkAuth()) return;
     eyesBlink();
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+  server.on("/api/wink", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    eyesWink();
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+  server.on("/api/look", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    float x, y, secs;
+    if (!parseLook(server.arg("k"), x, y, secs)) { server.send(400, "text/plain", "Zly kierunek"); return; }
+    if (server.hasArg("s")) secs = server.arg("s").toFloat();
+    eyesLookAt(x, y, (uint32_t)(max(secs, 0.3f) * 1000));
     server.send(200, "application/json", "{\"ok\":true}");
   });
   server.on("/api/restart", HTTP_POST, []() {

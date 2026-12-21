@@ -21,6 +21,10 @@ Piny zmienisz w `platformio.ini` (sekcja `build_flags`).
 
 ## 2. Wgranie
 
+**Najprościej (bez instalowania czegokolwiek):** w zakładce **Actions** pobierz najnowsze Artifacts, otwórz w Chrome https://espressif.github.io/esptool-js/, kliknij **Connect**, wybierz port, ustaw adres **0x0**, wskaż plik `firmware-factory.bin` i kliknij **Program**. Jeśli włączysz GitHub Pages (Settings → Pages → Source: GitHub Actions), będziesz mieć też własną stronę z przyciskiem „Zainstaluj”.
+
+**Z VS Code:**
+
 1. Zainstaluj **VS Code** i rozszerzenie **PlatformIO IDE**.
 2. Otwórz ten folder (File → Open Folder).
 3. Podłącz płytkę przez USB-C i kliknij strzałkę **Upload** na dolnym pasku.
@@ -60,9 +64,18 @@ Panda sama doda się jako urządzenie **Panda** z encjami:
 - `select.panda_mina`: mina na stałe,
 - `select.panda_styl`: styl oczu (`kawaii`, `kot`, `robot`, `smok`),
 - `button.panda_mrugnij`: mrugnięcie,
+- `button.panda_oczko`: puszczenie oczka,
 - `sensor.panda_widoczna_mina`: aktualnie widoczna mina, łącznie z chwilowymi.
 
 Dostępne miny: `normalna`, `szczesliwa`, `senna`, `zdziwiona`, `zla`, `smutna`, `serduszka`, `gwiazdki`, `spi`.
+
+### Spojrzenie w stronę ruchu
+
+Wyślij na temat `panda/spojrz` kierunek `lewo`, `prawo`, `gora`, `dol` albo `srodek` (patrząc na pandę). Możesz też wysłać JSON, np. `{"kierunek":"lewo","sekundy":4}` albo `{"x":-0.5,"y":0.2}`. Dzięki temu czujniki ruchu z alarmu mogą kierować wzrok pandy.
+
+### Charakter
+
+Suwak „Charakter (wybryki)” w panelu ustawia, jak często panda robi coś sama z siebie: puszcza oczko, zerka w bok, zezuje albo mruży oczy z zaciekawienia, a przy minie sennej ziewa. 0 wyłącza wybryki.
 
 ### Skrypt do min chwilowych
 

@@ -31,6 +31,22 @@ static Mood     lastShown = MOOD_COUNT;
 static uint32_t moodStart = 0;
 
 static float    lookX = 0, lookY = 0, tgtX = 0, tgtY = 0;
+
+// spojrzenie na komendę (np. czujnik ruchu z HA)
+static volatile bool     pendingLook = false;
+static volatile float    pendingLookX = 0, pendingLookY = 0;
+static volatile uint32_t pendingLookMs = 0;
+static volatile bool     pendingWink = false;
+static bool     lookOv = false;
+static float    lookOvX = 0, lookOvY = 0;
+static uint32_t lookOvUntil = 0;
+static float    eyeAdjX = 0;   // przesunięcie pojedynczego oka (zez)
+
+// "charakter": losowe wybryki
+enum Quirk { Q_NONE, Q_WINK, Q_GLANCE, Q_CROSS, Q_SQUINT, Q_YAWN };
+static Quirk    quirk = Q_NONE;
+static uint32_t quirkStart = 0, quirkDur = 0, nextQuirk = 0;
+static int      winkEye = 0;
 static uint32_t nextSaccade = 0;
 static uint32_t blinkStart = 0, nextBlink = 0;
 static bool     blinking = false;
@@ -68,6 +84,13 @@ void eyesShowMood(Mood m, uint32_t ms) {
   pendingTemp = m;
 }
 void eyesBlink() { pendingBlink = true; }
+void eyesWink() { pendingWink = true; }
+void eyesLookAt(float x, float y, uint32_t ms) {
+  pendingLookX = constrain(x, -1.0f, 1.0f);
+  pendingLookY = constrain(y, -1.0f, 1.0f);
+  pendingLookMs = ms;
+  pendingLook = true;
+}
 void eyesRequestRotation() { pendingRotation = true; }
 Mood eyesBaseMood() { return (Mood)baseMoodPub; }
 Mood eyesCurrentMood() { return (Mood)curMoodPub; }
@@ -249,8 +272,9 @@ static void drawRoundEye(bool right, float openness, float irisScale, float pupi
   spr.fillSprite(bg);
 
   float tm = millis() / 1000.0f;
-  float maxOff = 8 + settings.lookAmount * 0.28f;
-  float cx = CX + lookX * maxOff + offX;
+  float amount = lookOv ? max<float>(settings.lookAmount, 70) : settings.lookAmount;
+  float maxOff = 8 + amount * 0.28f;
+  float cx = CX + (lookX + eyeAdjX) * maxOff + offX;
   float cy = CY + lookY * maxOff + offY;
   int R = (int)(settings.irisSize * irisScale);
   int P = (int)(settings.pupilSize * pupilScale);
@@ -320,7 +344,24 @@ static void drawBlush(uint32_t colorRGB) {
 
 static void updateLook(uint32_t now, Mood m) {
   float amt = settings.lookAmount / 100.0f;
-  if (now >= nextSaccade) {
+  if (pendingLook) {
+    pendingLook = false;
+    lookOv = true;
+    lookOvX = pendingLookX;
+    lookOvY = pendingLookY;
+    lookOvUntil = now + pendingLookMs;
+  }
+  if (lookOv) {
+    if ((int32_t)(now - lookOvUntil) >= 0) {
+      lookOv = false;
+      tgtX = 0; tgtY = 0;
+      nextSaccade = now + 500;
+    } else {
+      tgtX = lookOvX;
+      tgtY = lookOvY;
+    }
+  }
+  if (!lookOv && now >= nextSaccade) {
     if (random(0, 100) < 30) { tgtX = 0; tgtY = 0; }  // często wraca na środek
     else { tgtX = frand(-1, 1) * amt; tgtY = frand(-0.6f, 0.6f) * amt; }
     uint32_t wait = random(700, 3500);
@@ -360,6 +401,77 @@ static float blinkOpenness(uint32_t now, Mood m) {
     t -= blinkDur + 80;
   }
   return fabsf(cosf(PI * (float)t / blinkDur));
+}
+
+// ---------- charakter: wybryki ----------
+
+static void scheduleQuirk(uint32_t now) {
+  if (settings.quirks == 0) { nextQuirk = now + 60000; return; }
+  float base = 25000.0f - (settings.quirks / 100.0f) * 21000.0f;  // 25 s .. 4 s
+  nextQuirk = now + (uint32_t)(base * frand(0.6f, 1.4f));
+}
+
+static void startQuirk(Quirk q, uint32_t now) {
+  quirk = q;
+  quirkStart = now;
+  switch (q) {
+    case Q_WINK:   quirkDur = 450; winkEye = random(0, 2); break;
+    case Q_GLANCE: {
+      quirkDur = 900;
+      lookOv = true;
+      lookOvX = random(0, 2) ? 1.0f : -1.0f;
+      lookOvY = frand(-0.25f, 0.25f);
+      lookOvUntil = now + 650;
+      break;
+    }
+    case Q_CROSS:  quirkDur = 1500; break;
+    case Q_SQUINT: quirkDur = 1100; break;
+    case Q_YAWN:   quirkDur = 2400; break;
+    default:       quirkDur = 0; break;
+  }
+}
+
+static void updateQuirks(uint32_t now, Mood m) {
+  if (pendingWink) { pendingWink = false; startQuirk(Q_WINK, now); return; }
+  if (quirk != Q_NONE && now - quirkStart >= quirkDur) { quirk = Q_NONE; scheduleQuirk(now); }
+  if (quirk != Q_NONE) return;
+  if (nextQuirk == 0) { scheduleQuirk(now); return; }
+  if ((int32_t)(now - nextQuirk) < 0 || blinking || lookOv) return;
+  if (m == MOOD_NORMAL) {
+    int r = random(0, 100);
+    if (r < 30)      startQuirk(Q_WINK, now);
+    else if (r < 65) startQuirk(Q_GLANCE, now);
+    else if (r < 80) startQuirk(Q_CROSS, now);
+    else             startQuirk(Q_SQUINT, now);
+  } else if (m == MOOD_SLEEPY) {
+    startQuirk(Q_YAWN, now);
+  } else {
+    scheduleQuirk(now);
+  }
+}
+
+// mnożnik otwarcia dla jednego oka (0 = lewe, 1 = prawe)
+static float quirkOpen(int eye, uint32_t now) {
+  if (quirk == Q_NONE) return 1.0f;
+  float t = (now - quirkStart) / (float)max<uint32_t>(quirkDur, 1);
+  if (t > 1) t = 1;
+  switch (quirk) {
+    case Q_WINK:   return eye == winkEye ? fabsf(cosf(PI * t)) : 0.88f;
+    case Q_SQUINT: return 1.0f - 0.45f * sinf(PI * t);
+    case Q_YAWN:
+      if (t < 0.35f) return 1.0f - t / 0.35f;
+      if (t < 0.65f) return 0.0f;
+      return (t - 0.65f) / 0.35f;
+    default:       return 1.0f;
+  }
+}
+
+// zez: lewe oko patrzy w prawo, prawe w lewo
+static float quirkCross(int eye, uint32_t now) {
+  if (quirk != Q_CROSS) return 0;
+  float t = (now - quirkStart) / (float)quirkDur;
+  float e = min(1.0f, sinf(PI * min(t, 1.0f)) * 1.6f);
+  return (eye == 0 ? 0.6f : -0.6f) * e;
 }
 
 static void renderEye(bool right, Mood m, uint32_t now, float openBlink) {
@@ -442,15 +554,19 @@ void eyesLoop() {
     moodStart = now;
     blinking = false;
     nextSaccade = now;
+    quirk = Q_NONE;
+    scheduleQuirk(now);
   }
   curMoodPub = m;
   baseMoodPub = baseMood;
 
   updateLook(now, m);
   float open = blinkOpenness(now, m);
+  updateQuirks(now, m);
 
   for (int eye = 0; eye < 2; eye++) {
-    renderEye(eye == 1, m, now, open);
+    eyeAdjX = quirkCross(eye, now);
+    renderEye(eye == 1, m, now, open * quirkOpen(eye, now));
     selectEye(eye);
     spr.pushSprite(0, 0);
     deselect();

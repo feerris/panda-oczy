@@ -37,7 +37,8 @@ input[type=text],input[type=password],input[type=number],select{font:inherit;pad
 <div class="grid" id="moods"></div>
 <div class="tmp"><input type="checkbox" id="tmpOn"><label for="tmpOn">Tylko na chwilę:</label>
 <input type="number" id="tmpS" value="5" min="1" max="600"> s</div>
-<div class="bar"><button onclick="post('/api/blink')">Mrugnij</button></div>
+<div class="bar"><button onclick="post('/api/blink')">Mrugnij</button><button onclick="post('/api/wink')">Puść oczko</button></div>
+<div class="bar"><button onclick="post('/api/look?k=lewo')">← Spójrz</button><button onclick="post('/api/look?k=gora')">↑</button><button onclick="post('/api/look?k=dol')">↓</button><button onclick="post('/api/look?k=prawo')">Spójrz →</button></div>
 </section>
 
 <section><h2>Wygląd</h2>
@@ -51,6 +52,7 @@ input[type=text],input[type=password],input[type=number],select{font:inherit;pad
 <div class="row"><label>Rozmiar źrenicy</label><input type="range" min="20" max="90" data-k="pupilSize"><output></output></div>
 <div class="row"><label>Mruganie co (s)</label><input type="range" min="1" max="30" data-k="blinkEvery"><output></output></div>
 <div class="row"><label>Rozglądanie się</label><input type="range" min="0" max="100" data-k="lookAmount"><output></output></div>
+<div class="row"><label>Charakter (wybryki)</label><input type="range" min="0" max="100" data-k="quirks"><output></output></div>
 <div class="row"><label>Rumieńce przy szczęściu</label><input type="checkbox" data-k="blush"></div>
 <div class="row"><label>Obrót lewego oka</label><select data-k="rotLeft" style="width:110px"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
 <div class="row"><label>Obrót prawego oka</label><select data-k="rotRight" style="width:110px"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
