@@ -1,0 +1,73 @@
+#pragma once
+#include <Arduino.h>
+
+#define FW_VERSION "1.1.0"
+
+enum Mood : uint8_t {
+  MOOD_NORMAL = 0,
+  MOOD_HAPPY,
+  MOOD_SLEEPY,
+  MOOD_SURPRISED,
+  MOOD_ANGRY,
+  MOOD_SAD,
+  MOOD_HEARTS,
+  MOOD_STARS,
+  MOOD_SLEEP,
+  MOOD_COUNT
+};
+
+// Identyfikatory używane w MQTT / HA / API (bez polskich znaków)
+extern const char* const MOOD_IDS[MOOD_COUNT];
+// Nazwy wyświetlane w panelu
+extern const char* const MOOD_NAMES[MOOD_COUNT];
+
+int moodFromId(const char* id);  // -1 gdy nieznany
+
+enum EyeStyle : uint8_t {
+  STYLE_KAWAII = 0,
+  STYLE_CAT,
+  STYLE_ROBOT,
+  STYLE_DRAGON,
+  STYLE_COUNT
+};
+
+extern const char* const STYLE_IDS[STYLE_COUNT];
+extern const char* const STYLE_NAMES[STYLE_COUNT];
+int styleFromId(const char* id);           // -1 gdy nieznany
+void applyStylePalette(uint8_t style);     // ustawia domyślny kolor tęczówki dla stylu
+
+struct Settings {
+  // --- wygląd oczu ---
+  uint8_t  eyeStyle    = STYLE_KAWAII;
+  uint32_t irisColor   = 0x6B3E1F;  // RGB
+  uint32_t pupilColor  = 0x000000;
+  uint32_t bgColor     = 0x000000;
+  uint32_t heartColor  = 0xFF3B6B;
+  uint32_t starColor   = 0xFFD23F;
+  uint8_t  irisSize    = 100;  // promień tęczówki w px (60..115)
+  uint8_t  pupilSize   = 60;   // promień źrenicy w px (20..90)
+  uint8_t  blinkEvery  = 5;    // średnio co ile sekund mrugnięcie
+  uint8_t  lookAmount  = 60;   // jak mocno się rozgląda (0..100)
+  uint8_t  rotLeft     = 0;    // obrót ekranu 0..3 (x90°)
+  uint8_t  rotRight    = 0;
+  uint8_t  defaultMood = MOOD_NORMAL;
+  bool     blush       = true; // rumieńce przy szczęśliwej minie
+
+  // --- sieć ---
+  char     hostname[32]  = "panda";
+  char     panelPass[33] = "";
+  char     mqttHost[64]  = "";
+  uint16_t mqttPort      = 1883;
+  char     mqttUser[33]  = "";
+  char     mqttPass[65]  = "";
+  char     baseTopic[33] = "panda";
+};
+
+extern Settings settings;
+
+void settingsLoad();
+void settingsSave();
+void settingsFactoryReset();
+
+String colorToHex(uint32_t rgb);
+bool   hexToColor(const char* hex, uint32_t& out);

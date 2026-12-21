@@ -1,0 +1,41 @@
+name: Kompilacja firmware
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalacja PlatformIO
+        run: pip install platformio
+
+      - name: Kompilacja
+        run: pio run -e panda
+
+      - name: firmware.bin do pobrania
+        uses: actions/upload-artifact@v4
+        with:
+          name: panda-firmware-${{ github.sha }}
+          path: .pio/build/panda/firmware.bin
+
+      - name: Wydanie (tylko dla tagów v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: .pio/build/panda/firmware.bin

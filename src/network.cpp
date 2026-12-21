@@ -1,0 +1,501 @@
+#include "network.h"
+#include "config.h"
+#include "eyes.h"
+#include "webpage.h"
+
+#include <WiFi.h>
+#include <WiFiManager.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+#include <ArduinoOTA.h>
+#include <Update.h>
+#include <PubSubClient.h>
+#include <ArduinoJson.h>
+
+static WebServer server(80);
+static WiFiClient mqttNet;
+static PubSubClient mqtt(mqttNet);
+
+static String   deviceId;
+static uint32_t nextMqttTry = 0;
+static volatile bool mqttReconfigure = false;
+static volatile bool moodDirty = true;
+static volatile bool styleDirty = true;
+static int      lastPublishedMood = -1;
+static bool     uploadAllowed = false;
+static volatile bool restartPending = false;
+static uint32_t restartAt = 0;
+
+// ---------------------------------------------------------------- helpers
+
+static String topic(const char* suffix) {
+  return String(settings.baseTopic) + "/" + suffix;
+}
+
+static bool checkAuth() {
+  if (settings.panelPass[0] == 0) return true;
+  if (server.authenticate("admin", settings.panelPass)) return true;
+  server.requestAuthentication(BASIC_AUTH, "Panda", "Podaj haslo panelu");
+  return false;
+}
+
+static void scheduleRestart(uint32_t ms) {
+  restartAt = millis() + ms;
+  restartPending = true;
+}
+
+void netNotifyMood() { moodDirty = true; }
+
+void netResetWifi() {
+  WiFi.disconnect(true, true);
+  delay(300);
+  ESP.restart();
+}
+
+// ---------------------------------------------------------------- MQTT
+
+static void publishDiscovery() {
+  JsonDocument dev;
+  dev["ids"][0] = deviceId;
+  dev["name"] = "Panda";
+  dev["mdl"] = "Animowane oczy GC9A01";
+  dev["mf"] = "DIY";
+  dev["sw"] = FW_VERSION;
+  dev["cu"] = String("http://") + WiFi.localIP().toString();
+
+  String avty = topic("status");
+  char buf[1024];
+
+  {  // select: mina
+    JsonDocument d;
+    d["name"] = "Mina";
+    d["uniq_id"] = deviceId + "_mina";
+    d["obj_id"] = String(settings.baseTopic) + "_mina";
+    d["cmd_t"] = topic("mina/set");
+    d["stat_t"] = topic("mina/state");
+    d["avty_t"] = avty;
+    d["icon"] = "mdi:eye";
+    for (int i = 0; i < MOOD_COUNT; i++) d["options"][i] = MOOD_IDS[i];
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/select/") + deviceId + "/mina/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
+  {  // select: styl oczu
+    JsonDocument d;
+    d["name"] = "Styl oczu";
+    d["uniq_id"] = deviceId + "_styl";
+    d["obj_id"] = String(settings.baseTopic) + "_styl";
+    d["cmd_t"] = topic("styl/set");
+    d["stat_t"] = topic("styl/state");
+    d["avty_t"] = avty;
+    d["icon"] = "mdi:palette";
+    for (int i = 0; i < STYLE_COUNT; i++) d["options"][i] = STYLE_IDS[i];
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/select/") + deviceId + "/styl/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
+  {  // button: mrugnij
+    JsonDocument d;
+    d["name"] = "Mrugnij";
+    d["uniq_id"] = deviceId + "_mrugnij";
+    d["obj_id"] = String(settings.baseTopic) + "_mrugnij";
+    d["cmd_t"] = topic("mrugnij");
+    d["avty_t"] = avty;
+    d["icon"] = "mdi:eye-refresh";
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/button/") + deviceId + "/mrugnij/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
+  {  // sensor: aktualnie widoczna mina (z chwilowymi)
+    JsonDocument d;
+    d["name"] = "Widoczna mina";
+    d["uniq_id"] = deviceId + "_widoczna";
+    d["obj_id"] = String(settings.baseTopic) + "_widoczna_mina";
+    d["stat_t"] = topic("widoczna");
+    d["avty_t"] = avty;
+    d["icon"] = "mdi:emoticon-outline";
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/sensor/") + deviceId + "/widoczna/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
+}
+
+static void onMqttMessage(char* t, byte* payload, unsigned int len) {
+  String tp(t);
+  String msg;
+  msg.reserve(len);
+  for (unsigned int i = 0; i < len; i++) msg += (char)payload[i];
+  msg.trim();
+
+  if (tp == topic("mina/set")) {
+    int m = moodFromId(msg.c_str());
+    if (m >= 0) { eyesSetBaseMood((Mood)m); moodDirty = true; }
+  } else if (tp == topic("styl/set")) {
+    int s = styleFromId(msg.c_str());
+    if (s >= 0 && s != settings.eyeStyle) {
+      settings.eyeStyle = s;
+      applyStylePalette(s);
+      settingsSave();
+    }
+    styleDirty = true;
+  } else if (tp == topic("mrugnij")) {
+    eyesBlink();
+  } else if (tp == topic("zdarzenie")) {
+    // {"mina":"szczesliwa","sekundy":5}  albo samo "szczesliwa"
+    JsonDocument d;
+    String id = msg;
+    float secs = 5;
+    if (!deserializeJson(d, msg) && d.is<JsonObject>()) {
+      id = d["mina"] | "";
+      secs = d["sekundy"] | 5.0f;
+    }
+    int m = moodFromId(id.c_str());
+    if (m >= 0) eyesShowMood((Mood)m, (uint32_t)(max(secs, 0.5f) * 1000));
+  }
+}
+
+static void mqttLoop() {
+  if (mqttReconfigure) {
+    mqttReconfigure = false;
+    if (mqtt.connected()) mqtt.disconnect();
+    nextMqttTry = 0;
+  }
+  if (settings.mqttHost[0] == 0 || WiFi.status() != WL_CONNECTED) return;
+
+  if (!mqtt.connected()) {
+    if (millis() < nextMqttTry) return;
+    nextMqttTry = millis() + 10000;
+    mqtt.setServer(settings.mqttHost, settings.mqttPort);
+    String will = topic("status");
+    bool ok = mqtt.connect(deviceId.c_str(),
+                           settings.mqttUser[0] ? settings.mqttUser : nullptr,
+                           settings.mqttPass[0] ? settings.mqttPass : nullptr,
+                           will.c_str(), 1, true, "offline");
+    if (!ok) {
+      Serial.printf("[mqtt] brak polaczenia (stan %d)\n", mqtt.state());
+      return;
+    }
+    Serial.println("[mqtt] polaczono");
+    mqtt.publish(will.c_str(), "online", true);
+    mqtt.subscribe(topic("mina/set").c_str());
+    mqtt.subscribe(topic("mrugnij").c_str());
+    mqtt.subscribe(topic("styl/set").c_str());
+    styleDirty = true;
+    mqtt.subscribe(topic("zdarzenie").c_str());
+    publishDiscovery();
+    lastPublishedMood = -1;
+    moodDirty = true;
+  }
+  mqtt.loop();
+
+  static int lastVisible = -1;
+  int base = eyesBaseMood();
+  int vis = eyesCurrentMood();
+  if (moodDirty || base != lastPublishedMood) {
+    moodDirty = false;
+    lastPublishedMood = base;
+    mqtt.publish(topic("mina/state").c_str(), MOOD_IDS[base], true);
+  }
+  if (styleDirty) {
+    styleDirty = false;
+    mqtt.publish(topic("styl/state").c_str(), STYLE_IDS[settings.eyeStyle], true);
+  }
+  if (vis != lastVisible) {
+    lastVisible = vis;
+    mqtt.publish(topic("widoczna").c_str(), MOOD_IDS[vis], true);
+  }
+}
+
+// ---------------------------------------------------------------- HTTP
+
+static void sendState() {
+  JsonDocument d;
+  d["fw"] = FW_VERSION;
+  d["mina"] = MOOD_IDS[eyesBaseMood()];
+  d["widoczna"] = MOOD_IDS[eyesCurrentMood()];
+  for (int i = 0; i < MOOD_COUNT; i++) {
+    d["miny"][i]["id"] = MOOD_IDS[i];
+    d["miny"][i]["nazwa"] = MOOD_NAMES[i];
+  }
+  for (int i = 0; i < STYLE_COUNT; i++) {
+    d["style"][i]["id"] = STYLE_IDS[i];
+    d["style"][i]["nazwa"] = STYLE_NAMES[i];
+  }
+  JsonObject c = d["cfg"].to<JsonObject>();
+  c["style"] = STYLE_IDS[settings.eyeStyle];
+  c["iris"] = colorToHex(settings.irisColor);
+  c["pupil"] = colorToHex(settings.pupilColor);
+  c["bg"] = colorToHex(settings.bgColor);
+  c["heart"] = colorToHex(settings.heartColor);
+  c["star"] = colorToHex(settings.starColor);
+  c["irisSize"] = settings.irisSize;
+  c["pupilSize"] = settings.pupilSize;
+  c["blinkEvery"] = settings.blinkEvery;
+  c["lookAmount"] = settings.lookAmount;
+  c["rotLeft"] = settings.rotLeft;
+  c["rotRight"] = settings.rotRight;
+  c["defaultMood"] = MOOD_IDS[settings.defaultMood];
+  c["blush"] = settings.blush;
+
+  JsonObject n = d["net"].to<JsonObject>();
+  n["hostname"] = settings.hostname;
+  n["mqttHost"] = settings.mqttHost;
+  n["mqttPort"] = settings.mqttPort;
+  n["mqttUser"] = settings.mqttUser;
+  n["mqttPassSet"] = settings.mqttPass[0] != 0;
+  n["baseTopic"] = settings.baseTopic;
+  n["panelPassSet"] = settings.panelPass[0] != 0;
+  n["mqttConnected"] = mqtt.connected();
+  n["ip"] = WiFi.localIP().toString();
+  n["ssid"] = WiFi.SSID();
+  n["rssi"] = WiFi.RSSI();
+  n["uptime"] = millis() / 1000;
+
+  String out;
+  serializeJson(d, out);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", out);
+}
+
+static uint8_t clampU8(int v, int lo, int hi) { return (uint8_t)constrain(v, lo, hi); }
+
+static void handleConfig() {
+  if (!checkAuth()) return;
+  JsonDocument d;
+  if (deserializeJson(d, server.arg("plain"))) {
+    server.send(400, "text/plain", "Zly JSON");
+    return;
+  }
+  uint32_t col;
+  if (d["style"].is<const char*>()) {
+    int s = styleFromId(d["style"]);
+    if (s >= 0 && s != settings.eyeStyle) {
+      settings.eyeStyle = s;
+      applyStylePalette(s);   // domyślny kolor dla stylu (można potem zmienić)
+      styleDirty = true;
+    }
+  }
+  if (d["iris"].is<const char*>()  && hexToColor(d["iris"], col))  settings.irisColor = col;
+  if (d["pupil"].is<const char*>() && hexToColor(d["pupil"], col)) settings.pupilColor = col;
+  if (d["bg"].is<const char*>()    && hexToColor(d["bg"], col))    settings.bgColor = col;
+  if (d["heart"].is<const char*>() && hexToColor(d["heart"], col)) settings.heartColor = col;
+  if (d["star"].is<const char*>()  && hexToColor(d["star"], col))  settings.starColor = col;
+  if (d["irisSize"].is<int>())   settings.irisSize = clampU8(d["irisSize"], 60, 115);
+  if (d["pupilSize"].is<int>())  settings.pupilSize = clampU8(d["pupilSize"], 20, 90);
+  if (d["blinkEvery"].is<int>()) settings.blinkEvery = clampU8(d["blinkEvery"], 1, 30);
+  if (d["lookAmount"].is<int>()) settings.lookAmount = clampU8(d["lookAmount"], 0, 100);
+  if (d["blush"].is<bool>())     settings.blush = d["blush"];
+  bool rot = false;
+  if (d["rotLeft"].is<int>())  { settings.rotLeft = clampU8(d["rotLeft"], 0, 3); rot = true; }
+  if (d["rotRight"].is<int>()) { settings.rotRight = clampU8(d["rotRight"], 0, 3); rot = true; }
+  if (rot) eyesRequestRotation();
+  if (d["defaultMood"].is<const char*>()) {
+    int m = moodFromId(d["defaultMood"]);
+    if (m >= 0) settings.defaultMood = m;
+  }
+
+  // sieć
+  bool mqttChanged = false;
+  if (d["mqttHost"].is<const char*>()) { strlcpy(settings.mqttHost, d["mqttHost"], sizeof(settings.mqttHost)); mqttChanged = true; }
+  if (d["mqttPort"].is<int>())         { settings.mqttPort = constrain((int)d["mqttPort"], 1, 65535); mqttChanged = true; }
+  if (d["mqttUser"].is<const char*>()) { strlcpy(settings.mqttUser, d["mqttUser"], sizeof(settings.mqttUser)); mqttChanged = true; }
+  if (d["mqttPass"].is<const char*>() && strlen(d["mqttPass"]) > 0) {
+    strlcpy(settings.mqttPass, d["mqttPass"], sizeof(settings.mqttPass)); mqttChanged = true;
+  }
+  if (d["mqttPassClear"] == true) { settings.mqttPass[0] = 0; mqttChanged = true; }
+  if (d["baseTopic"].is<const char*>() && strlen(d["baseTopic"]) > 0) {
+    strlcpy(settings.baseTopic, d["baseTopic"], sizeof(settings.baseTopic)); mqttChanged = true;
+  }
+  bool hostChanged = false;
+  if (d["hostname"].is<const char*>() && strlen(d["hostname"]) > 0 &&
+      strcmp(settings.hostname, d["hostname"]) != 0) {
+    strlcpy(settings.hostname, d["hostname"], sizeof(settings.hostname)); hostChanged = true;
+  }
+  if (d["panelPass"].is<const char*>() && strlen(d["panelPass"]) > 0) {
+    strlcpy(settings.panelPass, d["panelPass"], sizeof(settings.panelPass));
+  }
+  if (d["panelPassClear"] == true) settings.panelPass[0] = 0;
+
+  if (d["save"] == true) settingsSave();
+  if (mqttChanged) mqttReconfigure = true;
+
+  server.send(200, "application/json", hostChanged ? "{\"ok\":true,\"restart\":true}" : "{\"ok\":true}");
+  if (hostChanged && d["save"] == true) scheduleRestart(800);
+}
+
+static void handleMood() {
+  if (!checkAuth()) return;
+  int m = moodFromId(server.arg("m").c_str());
+  if (m < 0) { server.send(400, "text/plain", "Nieznana mina"); return; }
+  float s = server.hasArg("s") ? server.arg("s").toFloat() : 0;
+  if (s > 0) eyesShowMood((Mood)m, (uint32_t)(s * 1000));
+  else { eyesSetBaseMood((Mood)m); moodDirty = true; }
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+static void setupRoutes() {
+  server.on("/", HTTP_GET, []() {
+    if (!checkAuth()) return;
+    server.sendHeader("Cache-Control", "no-store");
+    server.send_P(200, "text/html; charset=utf-8", INDEX_HTML);
+  });
+  server.on("/api/state", HTTP_GET, []() { if (checkAuth()) sendState(); });
+  server.on("/api/config", HTTP_POST, handleConfig);
+  server.on("/api/mood", HTTP_POST, handleMood);
+  server.on("/api/blink", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    eyesBlink();
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+  server.on("/api/restart", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    server.send(200, "application/json", "{\"ok\":true}");
+    scheduleRestart(500);
+  });
+  server.on("/api/wifi-reset", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    server.send(200, "application/json", "{\"ok\":true}");
+    delay(300);
+    netResetWifi();
+  });
+  server.on("/api/factory-reset", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    server.send(200, "application/json", "{\"ok\":true}");
+    settingsFactoryReset();
+    delay(300);
+    netResetWifi();
+  });
+
+  // Aktualizacja firmware przez przeglądarkę (plik firmware.bin)
+  server.on("/update", HTTP_GET, []() {
+    if (!checkAuth()) return;
+    server.send_P(200, "text/html; charset=utf-8", UPDATE_HTML);
+  });
+  server.on("/update", HTTP_POST,
+    []() {
+      if (!checkAuth()) return;
+      bool ok = uploadAllowed && !Update.hasError();
+      server.sendHeader("Connection", "close");
+      server.send(ok ? 200 : 500, "text/plain; charset=utf-8",
+                  ok ? "OK – restartuje..." : "Blad aktualizacji");
+      if (ok) scheduleRestart(800);
+    },
+    []() {
+      HTTPUpload& up = server.upload();
+      if (up.status == UPLOAD_FILE_START) {
+        uploadAllowed = settings.panelPass[0] == 0 ||
+                        server.authenticate("admin", settings.panelPass);
+        if (!uploadAllowed) return;
+        Serial.printf("[ota] %s\n", up.filename.c_str());
+        eyesShowMood(MOOD_SLEEP, 600000);
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
+      } else if (up.status == UPLOAD_FILE_WRITE) {
+        if (uploadAllowed && Update.write(up.buf, up.currentSize) != up.currentSize)
+          Update.printError(Serial);
+      } else if (up.status == UPLOAD_FILE_END) {
+        if (uploadAllowed && !Update.end(true)) Update.printError(Serial);
+      } else if (up.status == UPLOAD_FILE_ABORTED) {
+        Update.abort();
+      }
+    });
+
+  server.onNotFound([]() { server.send(404, "text/plain", "Nie ma takiej strony"); });
+}
+
+// ---------------------------------------------------------------- zadanie sieciowe
+
+static void netTask(void*) {
+  for (;;) {
+    server.handleClient();
+    ArduinoOTA.handle();
+    mqttLoop();
+    if (restartPending && (int32_t)(millis() - restartAt) >= 0) {
+      if (mqtt.connected()) {
+        mqtt.publish(topic("status").c_str(), "offline", true);
+        mqtt.disconnect();
+      }
+      delay(100);
+      ESP.restart();
+    }
+    vTaskDelay(pdMS_TO_TICKS(2));
+  }
+}
+
+// ---------------------------------------------------------------- start
+
+void netBegin() {
+  uint8_t mac[6];
+  WiFi.macAddress(mac);
+  char idbuf[20];
+  snprintf(idbuf, sizeof(idbuf), "panda_%02x%02x%02x", mac[3], mac[4], mac[5]);
+  deviceId = idbuf;
+
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname(settings.hostname);
+
+  WiFiManager wm;
+  char portStr[8];
+  snprintf(portStr, sizeof(portStr), "%u", settings.mqttPort);
+  WiFiManagerParameter pHdr("<hr><b>Panel i MQTT (mozesz uzupelnic pozniej w panelu)</b>");
+  WiFiManagerParameter pPanel("ppass", "Haslo do panelu (login: admin)", settings.panelPass, 32, "type='password'");
+  WiFiManagerParameter pHost("mhost", "MQTT host (np. IP Home Assistanta)", settings.mqttHost, 63);
+  WiFiManagerParameter pPort("mport", "MQTT port", portStr, 6);
+  WiFiManagerParameter pUser("muser", "MQTT uzytkownik", settings.mqttUser, 32);
+  WiFiManagerParameter pPass("mpass", "MQTT haslo", "", 64, "type='password'");
+  wm.addParameter(&pHdr);
+  wm.addParameter(&pPanel);
+  wm.addParameter(&pHost);
+  wm.addParameter(&pPort);
+  wm.addParameter(&pUser);
+  wm.addParameter(&pPass);
+
+  wm.setSaveParamsCallback([&]() {
+    if (strlen(pPanel.getValue())) strlcpy(settings.panelPass, pPanel.getValue(), sizeof(settings.panelPass));
+    strlcpy(settings.mqttHost, pHost.getValue(), sizeof(settings.mqttHost));
+    settings.mqttPort = atoi(pPort.getValue()) > 0 ? atoi(pPort.getValue()) : 1883;
+    strlcpy(settings.mqttUser, pUser.getValue(), sizeof(settings.mqttUser));
+    if (strlen(pPass.getValue())) strlcpy(settings.mqttPass, pPass.getValue(), sizeof(settings.mqttPass));
+    settingsSave();
+  });
+  wm.setAPCallback([](WiFiManager*) {
+    eyesShowMessage("Wi-Fi: Panda-Setup", "Polacz sie i otworz", "192.168.4.1");
+  });
+  wm.setTitle("Panda");
+  wm.setConnectTimeout(20);
+  wm.setConfigPortalTimeout(300);  // po 5 min działa dalej bez sieci
+
+  eyesShowMessage("Panda", "Laczenie z Wi-Fi...");
+  bool ok = wm.autoConnect("Panda-Setup");
+
+  if (ok) {
+    Serial.printf("[wifi] polaczono, IP %s\n", WiFi.localIP().toString().c_str());
+    MDNS.begin(settings.hostname);
+    MDNS.addService("http", "tcp", 80);
+
+    ArduinoOTA.setHostname(settings.hostname);
+    if (settings.panelPass[0]) ArduinoOTA.setPassword(settings.panelPass);
+    ArduinoOTA.begin();
+
+    setupRoutes();
+    server.begin();
+
+    mqtt.setBufferSize(1024);
+    mqtt.setKeepAlive(30);
+    mqtt.setCallback(onMqttMessage);
+
+    String ip = WiFi.localIP().toString();
+    String host = String(settings.hostname) + ".local";
+    eyesShowMessage("Panda gotowa", host.c_str(), ip.c_str());
+    delay(2500);
+
+    xTaskCreatePinnedToCore(netTask, "net", 8192, nullptr, 1, nullptr, 0);
+  } else {
+    Serial.println("[wifi] brak sieci – oczy dzialaja offline");
+    eyesShowMessage("Bez Wi-Fi", "Oczy dzialaja offline", "BOOT 5 s = konfiguracja");
+    delay(2500);
+  }
+}
