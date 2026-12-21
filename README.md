@@ -73,6 +73,14 @@ Dostępne miny: `normalna`, `szczesliwa`, `senna`, `zdziwiona`, `zla`, `smutna`,
 
 Wyślij na temat `panda/spojrz` kierunek `lewo`, `prawo`, `gora`, `dol` albo `srodek` (patrząc na pandę). Możesz też wysłać JSON, np. `{"kierunek":"lewo","sekundy":4}` albo `{"x":-0.5,"y":0.2}`. Dzięki temu czujniki ruchu z alarmu mogą kierować wzrok pandy.
 
+### Ikony zdarzeń
+
+Na temat `panda/ikona` wyślij `drukarka`, `zmywarka`, `pralka`, `poczta`, `dzwonek`, `uwaga` albo `ok`, albo JSON `{"ikona":"pralka","sekundy":10}`. Ikona pokaże się zamiast oczu na podany czas. W HA jest do tego skrypt `script.panda_ikona`.
+
+### Aktualizacje
+
+Panda co 12 godzin sprawdza, czy na https://feerris.github.io/panda-oczy/ jest nowsza wersja. Gdy jest, w panelu pojawia się przycisk „Aktualizuj teraz”, a w HA encja `update.panda_firmware` pokazuje aktualizację tak samo jak przy innych urządzeniach.
+
 ### Charakter
 
 Suwak „Charakter (wybryki)” w panelu ustawia, jak często panda robi coś sama z siebie: puszcza oczko, zerka w bok, zezuje albo mruży oczy z zaciekawienia, a przy minie sennej ziewa. 0 wyłącza wybryki.

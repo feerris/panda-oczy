@@ -8,7 +8,8 @@ void eyesLoop();                               // rysuje jedną klatkę obu oczu
 void eyesSetBaseMood(Mood m);                  // mina na stałe
 void eyesShowMood(Mood m, uint32_t ms);        // mina chwilowa, potem powrót
 void eyesBlink();
-void eyesWink();                               // puszczenie oczka
+void eyesWink();
+void eyesShowIcon(int icon, uint32_t ms);      // ikona zdarzenia zamiast oczu                               // puszczenie oczka
 // Spojrzenie w kierunku x,y (-1..1; x<0 = w lewo patrząc na pandę, y<0 = w górę) przez ms
 void eyesLookAt(float x, float y, uint32_t ms);
 void eyesRequestRotation();                    // po zmianie obrotu w ustawieniach

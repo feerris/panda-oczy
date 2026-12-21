@@ -5,6 +5,7 @@ static const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="pl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Panda – oczy</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Panda">
 <style>
 :root{--bg:#f4f1ec;--card:#fff;--tx:#1d1d1f;--mut:#6b6b70;--ac:#2f7d5b;--bd:#e3ded6}
 @media(prefers-color-scheme:dark){:root{--bg:#16171a;--card:#212226;--tx:#ececf0;--mut:#9a9aa3;--ac:#5cc394;--bd:#33343a}}
@@ -32,6 +33,8 @@ input[type=text],input[type=password],input[type=number],select{font:inherit;pad
 #toast.v{opacity:1}
 </style></head><body><main>
 <h1>Panda</h1><div class="sub" id="status">Ładowanie…</div>
+<section id="updBanner" style="display:none;border-color:var(--ac)"><b id="updTxt"></b>
+<div class="bar"><button class="pri" onclick="installUpd()">Aktualizuj teraz</button></div></section>
 
 <section><h2>Mina</h2>
 <div class="grid" id="moods"></div>
@@ -39,6 +42,11 @@ input[type=text],input[type=password],input[type=number],select{font:inherit;pad
 <input type="number" id="tmpS" value="5" min="1" max="600"> s</div>
 <div class="bar"><button onclick="post('/api/blink')">Mrugnij</button><button onclick="post('/api/wink')">Puść oczko</button></div>
 <div class="bar"><button onclick="post('/api/look?k=lewo')">← Spójrz</button><button onclick="post('/api/look?k=gora')">↑</button><button onclick="post('/api/look?k=dol')">↓</button><button onclick="post('/api/look?k=prawo')">Spójrz →</button></div>
+</section>
+
+<section><h2>Ikony zdarzeń</h2>
+<div class="grid" id="icons"></div>
+<div class="st" style="margin-top:8px">Ikona pokazuje się na 8 s zamiast oczu. Z HA: temat <code>panda/ikona</code>.</div>
 </section>
 
 <section><h2>Wygląd</h2>
@@ -77,6 +85,8 @@ input[type=text],input[type=password],input[type=number],select{font:inherit;pad
 <div class="bar"><button class="warn" onclick="if(confirm('Skasować Wi-Fi? Panda otworzy sieć Panda-Setup.'))post('/api/wifi-reset')">Zmień Wi-Fi</button>
 <button class="warn" onclick="if(confirm('Przywrócić ustawienia fabryczne?'))post('/api/factory-reset')">Ustawienia fabryczne</button></div>
 <div class="st" id="fw" style="margin-top:8px"></div>
+<div class="bar"><button onclick="checkUpd()">Sprawdź aktualizacje</button></div>
+<div class="st" id="updState" style="margin-top:6px"></div>
 </section>
 </main><div id="toast"></div>
 <script>
@@ -96,14 +106,20 @@ function val(el){if(el.type==='checkbox')return el.checked;if(el.type==='range'|
 function live(el){const o=el.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=el.value;clearTimeout(timer);const b={};b[el.dataset.k]=val(el);
 if(el.dataset.k==='style'){post('/api/config',b).then(()=>setTimeout(load,250));return}
 timer=setTimeout(()=>post('/api/config',b),120)}
+function renderIcons(){const g=$('#icons');if(g.children.length)return;S.ikony.forEach(x=>{const b=document.createElement('button');b.textContent=x.nazwa;b.onclick=()=>post(`/api/icon?i=${x.id}&s=8`);g.appendChild(b)})}
+function upd(){const u=S.update||{};const b=$('#updBanner');
+if(u.available&&u.status!=='pobieranie'){b.style.display='';$('#updTxt').textContent=`Dostępna nowa wersja ${u.latest} (masz ${S.fw})`}else b.style.display='none';
+let st=u.status==='pobieranie'?'Pobieranie i instalacja… panda sama się zrestartuje.':u.status&&u.status.startsWith('blad')?'Błąd: '+u.status:u.status==='sprawdzanie'?'Sprawdzanie…':u.latest?(u.available?'Dostępna wersja '+u.latest:'Masz najnowszą wersję'):'';$('#updState').textContent=st}
+async function checkUpd(){await post('/api/update-check');toast('Sprawdzam…');setTimeout(load,4000)}
+async function installUpd(){if(!confirm('Pobrać i zainstalować nową wersję? Panda zrestartuje się sama.'))return;await post('/api/update-install');toast('Aktualizacja w toku…');$('#updBanner').style.display='none'}
 function renderStyles(){const s=$('#styleSel');if(s.options.length)return;S.style.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.nazwa;s.appendChild(o)})}
 async function save(){const b={save:true};$$('[data-k]').forEach(el=>b[el.dataset.k]=val(el));await post('/api/config',b);toast('Zapisano')}
 async function saveNet(){const b={save:true,mqttHost:$('#mqttHost').value,mqttPort:parseInt($('#mqttPort').value)||1883,mqttUser:$('#mqttUser').value,baseTopic:$('#baseTopic').value,hostname:$('#hostname').value};
 if($('#mqttPass').value)b.mqttPass=$('#mqttPass').value;if($('#panelPass').value)b.panelPass=$('#panelPass').value;
 const r=await post('/api/config',b);toast(r&&r.restart?'Zapisano – restart…':'Zapisano');setTimeout(load,1500)}
-async function load(){try{const r=await fetch('/api/state');S=await r.json();renderStyles();fill();renderMoods();status()}catch(e){$('#status').textContent='Brak połączenia z pandą'}}
+async function load(){try{const r=await fetch('/api/state');S=await r.json();renderStyles();renderIcons();fill();renderMoods();status();upd()}catch(e){$('#status').textContent='Brak połączenia z pandą'}}
 $$('[data-k]').forEach(el=>el.addEventListener('input',()=>live(el)));
-load();setInterval(async()=>{try{const r=await fetch('/api/state');const n=await r.json();S.net=n.net;S.widoczna=n.widoczna;if(n.mina!==S.mina){S.mina=n.mina;renderMoods()}status()}catch(e){}},5000);
+load();setInterval(async()=>{try{const r=await fetch('/api/state');const n=await r.json();S.net=n.net;S.widoczna=n.widoczna;S.update=n.update;S.fw=n.fw;upd();if(n.mina!==S.mina){S.mina=n.mina;renderMoods()}status()}catch(e){}},5000);
 </script></body></html>)HTML";
 
 static const char UPDATE_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>

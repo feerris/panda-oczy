@@ -11,6 +11,13 @@
 #include <Update.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <HTTPUpdate.h>
+
+#ifndef UPDATE_URL
+#define UPDATE_URL "https://feerris.github.io/panda-oczy/"
+#endif
 
 static WebServer server(80);
 static WiFiClient mqttNet;
@@ -21,6 +28,14 @@ static uint32_t nextMqttTry = 0;
 static volatile bool mqttReconfigure = false;
 static volatile bool moodDirty = true;
 static volatile bool styleDirty = true;
+
+// aktualizacja z internetu (GitHub Pages)
+static String   latestVersion = "";
+static String   updateStatus = "";          // "", "sprawdzanie", "pobieranie", "ok", "blad: ..."
+static uint32_t nextUpdateCheck = 60000;    // pierwsze sprawdzenie minutę po starcie
+static volatile bool updateCheckReq = false;
+static volatile bool updateInstallReq = false;
+static volatile bool updateDirty = true;
 static int      lastPublishedMood = -1;
 static bool     uploadAllowed = false;
 static volatile bool restartPending = false;
@@ -77,6 +92,65 @@ static bool parseLook(const String& msg, float& x, float& y, float& secs) {
   if (k.indexOf("dol") >= 0 || k.indexOf("dół") >= 0) y = 0.8f;
   if (x == 0 && y == 0 && k.indexOf("srod") < 0 && k.indexOf("środ") < 0) return false;
   return true;
+}
+
+// ---------------------------------------------------------------- aktualizacja z internetu
+
+static int cmpVersion(const String& a, const String& b) {
+  int A[3] = {0, 0, 0}, B[3] = {0, 0, 0};
+  sscanf(a.c_str(), "%d.%d.%d", &A[0], &A[1], &A[2]);
+  sscanf(b.c_str(), "%d.%d.%d", &B[0], &B[1], &B[2]);
+  for (int i = 0; i < 3; i++) if (A[i] != B[i]) return A[i] < B[i] ? -1 : 1;
+  return 0;
+}
+
+static bool updateAvailable() {
+  return latestVersion.length() > 0 && cmpVersion(latestVersion, FW_VERSION) > 0;
+}
+
+static void checkForUpdate() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  updateStatus = "sprawdzanie";
+  WiFiClientSecure client;
+  client.setInsecure();   // połączenie szyfrowane, bez weryfikacji certyfikatu
+  HTTPClient http;
+  http.setTimeout(8000);
+  if (http.begin(client, String(UPDATE_URL) + "manifest.json")) {
+    int code = http.GET();
+    if (code == 200) {
+      JsonDocument d;
+      if (!deserializeJson(d, http.getString())) latestVersion = String((const char*)(d["version"] | ""));
+      updateStatus = "";
+    } else {
+      updateStatus = String("blad sprawdzania (") + code + ")";
+    }
+    http.end();
+  }
+  Serial.printf("[ota] najnowsza wersja: %s\n", latestVersion.c_str());
+  updateDirty = true;
+}
+
+static void scheduleRestart(uint32_t ms);
+
+static void installUpdate() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  updateStatus = "pobieranie";
+  updateDirty = true;
+  eyesShowMood(MOOD_SLEEP, 600000);
+  WiFiClientSecure client;
+  client.setInsecure();
+  httpUpdate.rebootOnUpdate(false);
+  httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  t_httpUpdate_return r = httpUpdate.update(client, String(UPDATE_URL) + "firmware.bin");
+  if (r == HTTP_UPDATE_OK) {
+    updateStatus = "ok";
+    eyesShowIcon(ICON_OK, 5000);
+    scheduleRestart(2500);
+  } else {
+    updateStatus = String("blad: ") + httpUpdate.getLastErrorString();
+    eyesShowMood(MOOD_SAD, 4000);
+  }
+  updateDirty = true;
 }
 
 // ---------------------------------------------------------------- MQTT
@@ -149,6 +223,23 @@ static void publishDiscovery() {
     mqtt.publish((String("homeassistant/button/") + deviceId + "/oczko/config").c_str(),
                  (const uint8_t*)buf, n, true);
   }
+  {  // update: firmware
+    JsonDocument d;
+    d["name"] = "Firmware";
+    d["uniq_id"] = deviceId + "_firmware";
+    d["obj_id"] = String(settings.baseTopic) + "_firmware";
+    d["stat_t"] = topic("update/state");
+    d["cmd_t"] = topic("update/install");
+    d["pl_inst"] = "install";
+    d["avty_t"] = avty;
+    d["dev_cla"] = "firmware";
+    d["title"] = "Panda firmware";
+    d["rel_url"] = "https://github.com/feerris/panda-oczy";
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/update/") + deviceId + "/firmware/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
   {  // sensor: aktualnie widoczna mina (z chwilowymi)
     JsonDocument d;
     d["name"] = "Widoczna mina";
@@ -184,6 +275,19 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
     styleDirty = true;
   } else if (tp == topic("mrugnij")) {
     eyesBlink();
+  } else if (tp == topic("update/install")) {
+    updateInstallReq = true;
+  } else if (tp == topic("ikona")) {
+    // "pralka" albo {"ikona":"pralka","sekundy":8}
+    JsonDocument d;
+    String id = msg;
+    float secs = 8;
+    if (!deserializeJson(d, msg) && d.is<JsonObject>()) {
+      id = String((const char*)(d["ikona"] | ""));
+      secs = d["sekundy"] | 8.0f;
+    }
+    int ic = iconFromId(id.c_str());
+    if (ic >= 0) eyesShowIcon(ic, (uint32_t)(max(secs, 1.0f) * 1000));
   } else if (tp == topic("oczko")) {
     eyesWink();
   } else if (tp == topic("spojrz")) {
@@ -231,6 +335,9 @@ static void mqttLoop() {
     mqtt.subscribe(topic("styl/set").c_str());
     mqtt.subscribe(topic("oczko").c_str());
     mqtt.subscribe(topic("spojrz").c_str());
+    mqtt.subscribe(topic("ikona").c_str());
+    mqtt.subscribe(topic("update/install").c_str());
+    updateDirty = true;
     styleDirty = true;
     mqtt.subscribe(topic("zdarzenie").c_str());
     publishDiscovery();
@@ -246,6 +353,16 @@ static void mqttLoop() {
     moodDirty = false;
     lastPublishedMood = base;
     mqtt.publish(topic("mina/state").c_str(), MOOD_IDS[base], true);
+  }
+  if (updateDirty) {
+    updateDirty = false;
+    JsonDocument u;
+    u["installed_version"] = FW_VERSION;
+    u["latest_version"] = latestVersion.length() ? latestVersion : String(FW_VERSION);
+    u["in_progress"] = updateStatus == "pobieranie";
+    String out;
+    serializeJson(u, out);
+    mqtt.publish(topic("update/state").c_str(), out.c_str(), true);
   }
   if (styleDirty) {
     styleDirty = false;
@@ -288,6 +405,15 @@ static void sendState() {
   c["defaultMood"] = MOOD_IDS[settings.defaultMood];
   c["blush"] = settings.blush;
   c["quirks"] = settings.quirks;
+
+  for (int i = 0; i < ICON_COUNT; i++) {
+    d["ikony"][i]["id"] = ICON_IDS[i];
+    d["ikony"][i]["nazwa"] = ICON_NAMES[i];
+  }
+  JsonObject up = d["update"].to<JsonObject>();
+  up["latest"] = latestVersion;
+  up["available"] = updateAvailable();
+  up["status"] = updateStatus;
 
   JsonObject n = d["net"].to<JsonObject>();
   n["hostname"] = settings.hostname;
@@ -413,6 +539,24 @@ static void setupRoutes() {
     eyesLookAt(x, y, (uint32_t)(max(secs, 0.3f) * 1000));
     server.send(200, "application/json", "{\"ok\":true}");
   });
+  server.on("/api/icon", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    int ic = iconFromId(server.arg("i").c_str());
+    if (ic < 0) { server.send(400, "text/plain", "Nieznana ikona"); return; }
+    float s = server.hasArg("s") ? server.arg("s").toFloat() : 8;
+    eyesShowIcon(ic, (uint32_t)(max(s, 1.0f) * 1000));
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+  server.on("/api/update-check", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    updateCheckReq = true;
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+  server.on("/api/update-install", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    updateInstallReq = true;
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
   server.on("/api/restart", HTTP_POST, []() {
     if (!checkAuth()) return;
     server.send(200, "application/json", "{\"ok\":true}");
@@ -475,6 +619,15 @@ static void netTask(void*) {
     server.handleClient();
     ArduinoOTA.handle();
     mqttLoop();
+    if (updateCheckReq || (int32_t)(millis() - nextUpdateCheck) >= 0) {
+      updateCheckReq = false;
+      nextUpdateCheck = millis() + 12UL * 3600UL * 1000UL;   // co 12 h
+      checkForUpdate();
+    }
+    if (updateInstallReq) {
+      updateInstallReq = false;
+      installUpdate();
+    }
     if (restartPending && (int32_t)(millis() - restartAt) >= 0) {
       if (mqtt.connected()) {
         mqtt.publish(topic("status").c_str(), "offline", true);

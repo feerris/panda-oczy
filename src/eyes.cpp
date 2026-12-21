@@ -42,6 +42,20 @@ static float    lookOvX = 0, lookOvY = 0;
 static uint32_t lookOvUntil = 0;
 static float    eyeAdjX = 0;   // przesunięcie pojedynczego oka (zez)
 
+// ikony zdarzeń
+static volatile int      pendingIcon = -1;
+static volatile uint32_t pendingIconMs = 0;
+static int      curIcon = -1;
+static uint32_t iconStart = 0, iconUntil = 0;
+
+// płynne przejścia (mrugnięcie przy zmianie miny/stylu, otwarcie oczu przy starcie)
+static int      lastVisual = -1, prevVisual = -1;
+static uint8_t  lastStyle = 255;
+static uint32_t transStart = 0;
+static uint16_t transDur = 0;
+static bool     transOpenOnly = false;
+static bool     firstFrame = true;
+
 // "charakter": losowe wybryki
 enum Quirk { Q_NONE, Q_WINK, Q_GLANCE, Q_CROSS, Q_SQUINT, Q_YAWN };
 static Quirk    quirk = Q_NONE;
@@ -85,6 +99,11 @@ void eyesShowMood(Mood m, uint32_t ms) {
 }
 void eyesBlink() { pendingBlink = true; }
 void eyesWink() { pendingWink = true; }
+void eyesShowIcon(int icon, uint32_t ms) {
+  if (icon < 0 || icon >= ICON_COUNT) return;
+  pendingIconMs = ms;
+  pendingIcon = icon;
+}
 void eyesLookAt(float x, float y, uint32_t ms) {
   pendingLookX = constrain(x, -1.0f, 1.0f);
   pendingLookY = constrain(y, -1.0f, 1.0f);
@@ -340,6 +359,100 @@ static void drawBlush(uint32_t colorRGB) {
   spr.fillEllipse(CX, 212, 38, 11, col);
 }
 
+// ---------- ikony zdarzeń ----------
+
+static void thick(float ax, float ay, float bx, float by, float w, uint16_t col) {
+  spr.drawWideLine(ax, ay, bx, by, w, col);
+}
+
+static void sparkle(float x, float y, float r, uint16_t col) {
+  spr.fillTriangle(x - r, y, x + r, y, x, y - r * 2.2f, col);
+  spr.fillTriangle(x - r, y, x + r, y, x, y + r * 2.2f, col);
+  spr.fillTriangle(x, y - r, x, y + r, x - r * 2.2f, y, col);
+  spr.fillTriangle(x, y - r, x, y + r, x + r * 2.2f, y, col);
+}
+
+static void drawIcon(int icon, float tm, bool right) {
+  uint16_t bg = c565(settings.bgColor);
+  spr.fillSprite(bg);
+  float by = sinf(tm * 3.0f) * 5;          // delikatne "pływanie"
+  float pulse = 0.5f + 0.5f * sinf(tm * 4.0f);
+  uint16_t white = TFT_WHITE;
+  uint16_t ring = c565(mixRGB(settings.irisColor, settings.bgColor, 0.55f));
+  spr.drawCircle(CX, CY, 112, ring);
+  spr.drawCircle(CX, CY, 111, ring);
+
+  switch (icon) {
+    case ICON_PRINTER: {
+      uint16_t body = c565(0x5A6270);
+      spr.fillRoundRect(80, 52 + by, 80, 45, 6, white);                 // papier z góry
+      spr.fillRoundRect(42, 90 + by, 156, 72, 14, body);                // korpus
+      spr.fillRoundRect(58, 150 + by, 124, 50, 6, white);               // wydruk
+      thick(95, 175 + by, 113, 190 + by, 7, c565(0x2ECC71));            // ✓
+      thick(113, 190 + by, 148, 160 + by, 7, c565(0x2ECC71));
+      spr.fillCircle(176, 110 + by, 6, c565(mixRGB(0x2ECC71, 0x000000, 1 - pulse)));
+      break;
+    }
+    case ICON_DISHWASHER: {
+      spr.fillCircle(CX, CY + by, 72, white);
+      spr.fillCircle(CX, CY + by, 54, c565(0xDDE6EE));
+      spr.drawCircle(CX, CY + by, 54, c565(0xB8C4CF));
+      uint16_t sp = c565(0x4FC3F7);
+      float k = 0.7f + 0.3f * pulse;
+      sparkle(60, 60 + by, 7 * k, sp);
+      sparkle(185, 75 + by, 5 * (1.7f - k), sp);
+      sparkle(178, 182 + by, 6 * k, sp);
+      break;
+    }
+    case ICON_WASHER: {
+      spr.fillRoundRect(55, 40 + by, 130, 160, 16, white);
+      spr.fillRect(55, 72 + by, 130, 3, c565(0xC9D2DA));
+      spr.fillCircle(78, 57 + by, 6, c565(0x9AA5B1));
+      spr.fillCircle(98, 57 + by, 6, c565(0x9AA5B1));
+      spr.fillCircle(CX, 138 + by, 46, c565(0x34495E));
+      spr.fillCircle(CX, 138 + by, 38, c565(0x4FC3F7));
+      float w = sinf(tm * 5) * 6;                                        // fala wody
+      spr.fillRect(CX - 38, 135 + by + w, 76, 3, c565(0xB3E5FC));
+      spr.fillCircle(CX - 14, 124 + by, 6, c565(0xE1F5FE));
+      break;
+    }
+    case ICON_MAIL: {
+      spr.fillRoundRect(42, 70 + by, 156, 104, 10, white);
+      uint16_t ln = c565(0x9AA5B1);
+      thick(46, 76 + by, CX, 132 + by, 5, ln);
+      thick(CX, 132 + by, 194, 76 + by, 5, ln);
+      spr.fillCircle(190, 70 + by, 16 + 3 * pulse, c565(0xE74C3C));
+      break;
+    }
+    case ICON_BELL: {
+      float sway = sinf(tm * 9) * 8;
+      uint16_t gold = c565(0xF5B700);
+      spr.fillCircle(CX + sway * 0.3f, 92 + by, 46, gold);
+      spr.fillTriangle(CX - 46 + sway * 0.3f, 92 + by, CX + 46 + sway * 0.3f, 92 + by,
+                       CX + sway * 0.6f, 175 + by, gold);
+      spr.fillRoundRect(52 + sway * 0.6f, 150 + by, 136, 22, 10, gold);
+      spr.fillCircle(CX + sway * 0.4f, 46 + by, 8, gold);
+      spr.fillCircle(CX + sway * 1.3f, 186 + by, 13, c565(0xC48F00));
+      break;
+    }
+    case ICON_WARNING: {
+      uint16_t amber = c565(mixRGB(0xF39C12, 0xE74C3C, pulse * 0.6f));
+      spr.fillTriangle(CX, 40 + by, 28, 192 + by, 212, 192 + by, amber);
+      spr.fillRoundRect(CX - 9, 85 + by, 18, 62, 8, TFT_BLACK);
+      spr.fillCircle(CX, 167 + by, 10, TFT_BLACK);
+      break;
+    }
+    case ICON_OK:
+    default: {
+      float k = 0.92f + 0.08f * pulse;
+      spr.fillCircle(CX, CY + by, 82 * k, c565(0x2ECC71));
+      thick(78, 122 + by, 108, 152 + by, 16, white);
+      thick(108, 152 + by, 165, 92 + by, 16, white);
+      break;
+    }
+  }
+}
+
 // ---------- logika ----------
 
 static void updateLook(uint32_t now, Mood m) {
@@ -564,9 +677,48 @@ void eyesLoop() {
   float open = blinkOpenness(now, m);
   updateQuirks(now, m);
 
+  // ikony zdarzeń
+  if (pendingIcon >= 0) {
+    curIcon = pendingIcon;
+    pendingIcon = -1;
+    iconStart = now;
+    iconUntil = now + pendingIconMs;
+  }
+  if (curIcon >= 0 && (int32_t)(now - iconUntil) >= 0) curIcon = -1;
+
+  // co ma być widać: mina albo ikona (100+)
+  int visual = curIcon >= 0 ? 100 + curIcon : (int)m;
+  if (firstFrame) {
+    firstFrame = false;
+    lastVisual = visual;
+    lastStyle = settings.eyeStyle;
+    transStart = now; transDur = 1100; transOpenOnly = true;      // powolne otwarcie oczu
+  } else if (visual != lastVisual || settings.eyeStyle != lastStyle) {
+    prevVisual = (visual != lastVisual) ? lastVisual : visual;
+    lastVisual = visual;
+    lastStyle = settings.eyeStyle;
+    transStart = now; transDur = 320; transOpenOnly = false;      // szybkie mrugnięcie
+  }
+  float tt = transDur ? (now - transStart) / (float)transDur : 1.0f;
+  int drawVisual = visual;
+  float curtain = 0;                                               // 0 = otwarte, 1 = zamknięte
+  if (tt < 1.0f) {
+    if (transOpenOnly) {
+      float e = tt * tt * (3 - 2 * tt);
+      curtain = 1.0f - e;
+    } else if (tt < 0.45f) {
+      drawVisual = prevVisual;
+      curtain = tt / 0.45f;
+    } else {
+      curtain = 1.0f - (tt - 0.45f) / 0.55f;
+    }
+  }
+
   for (int eye = 0; eye < 2; eye++) {
     eyeAdjX = quirkCross(eye, now);
-    renderEye(eye == 1, m, now, open * quirkOpen(eye, now));
+    if (drawVisual >= 100) drawIcon(drawVisual - 100, (now - iconStart) / 1000.0f, eye == 1);
+    else renderEye(eye == 1, (Mood)drawVisual, now, open * quirkOpen(eye, now));
+    if (curtain > 0.01f) drawLids(eye == 1, CX, CY, (1.0f - curtain) * 135, 0, c565(settings.bgColor));
     selectEye(eye);
     spr.pushSprite(0, 0);
     deselect();

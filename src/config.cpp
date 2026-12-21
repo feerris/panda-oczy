@@ -14,6 +14,21 @@ const char* const MOOD_NAMES[MOOD_COUNT] = {
 const char* const STYLE_IDS[STYLE_COUNT] = { "kawaii", "kot", "robot", "smok" };
 const char* const STYLE_NAMES[STYLE_COUNT] = { "Kawaii", "Kot", "Robot", "Smok" };
 
+const char* const ICON_IDS[ICON_COUNT] = {
+  "drukarka", "zmywarka", "pralka", "poczta", "dzwonek", "uwaga", "ok"
+};
+const char* const ICON_NAMES[ICON_COUNT] = {
+  "Drukarka", "Zmywarka", "Pralka", "Poczta", "Dzwonek", "Uwaga", "OK"
+};
+
+int iconFromId(const char* id) {
+  if (!id) return -1;
+  for (int i = 0; i < ICON_COUNT; i++) {
+    if (strcasecmp(id, ICON_IDS[i]) == 0) return i;
+  }
+  return -1;
+}
+
 Settings settings;
 static Preferences prefs;
 
