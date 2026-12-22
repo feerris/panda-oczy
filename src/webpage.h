@@ -29,7 +29,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(61,220,132,.18)}.dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(255,107,107,.18)}
 .clock{text-align:right;line-height:1.1}.clock b{font-size:26px;font-weight:300;letter-spacing:.02em}.clock span{display:block;font-size:12px;color:var(--mut)}
 .grid{display:grid;gap:16px}
-@media(min-width:900px){.grid{grid-template-columns:380px 1fr;align-items:start}.side{position:sticky;top:18px}}
+@media(min-width:900px){.grid{grid-template-columns:360px 1fr;align-items:start;gap:24px}.side{position:sticky;top:18px;margin-top:62px}}
 .card{background:var(--glass);border:1px solid var(--edge);border-radius:22px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .hero{padding:22px 18px 18px;text-align:center}
 .eyes{display:flex;justify-content:center;gap:22px}
@@ -39,22 +39,22 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .now{color:var(--mut);font-size:14px}
 .conn{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .conn .pill{font-size:13px;font-weight:500;padding:6px 12px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .stat{display:flex;align-items:center;gap:12px;padding:12px 14px}
 .ring{width:46px;height:46px;flex:none;position:relative}
 .ring svg{width:46px;height:46px;transform:rotate(-90deg)}
-.ring em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700}
+.ring em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700;letter-spacing:-.02em}
 .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--glass2);flex:none}
 .stat b{display:block;font-size:17px;font-weight:700;line-height:1.15}
 .stat small{display:block;color:var(--mut);font-size:12px}
 .mono{font-family:var(--m);font-size:12px;color:var(--mut)}
 .upd{margin-top:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;border-color:rgba(90,169,255,.45);background:rgba(90,169,255,.12)}
 .upd[hidden]{display:none}.upd p{margin:0;flex:1}
-.tabs{display:flex;gap:8px;margin-bottom:6px;position:sticky;top:0;z-index:3;padding:10px 0;overflow-x:auto}
+.tabs{display:flex;gap:8px;margin-bottom:0;position:sticky;top:0;z-index:3;padding:10px 0;overflow-x:auto}
 .tabs button{border:1px solid var(--edge);background:var(--glass);border-radius:999px;padding:9px 18px;font-weight:600;color:var(--ink);white-space:nowrap;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tabs button span{color:var(--mut);font-weight:500;margin-left:6px;font-size:13px}
 .tabs button.on{background:rgba(90,169,255,.18);border-color:rgba(90,169,255,.6)}
-h2{font-size:21px;font-weight:700;margin:20px 2px 4px}
+h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 .sub{color:var(--mut);font-size:13px;margin:0 2px 12px}
 .moods{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
 .mood,.st{border:1px solid var(--edge);background:var(--glass);border-radius:18px;padding:12px 6px 10px;text-align:center;font-size:14px;color:var(--ink);transition:background .15s,border-color .15s}
@@ -82,14 +82,14 @@ h2{font-size:21px;font-weight:700;margin:20px 2px 4px}
 .icn{display:flex;align-items:center;gap:10px;border:1px solid var(--edge);background:var(--glass);border-radius:14px;padding:10px 12px;font-size:14px;text-align:left}
 .icn:hover{background:var(--glass2)}.icn i{font-style:normal;font-size:18px}
 .group{overflow:hidden}
-.row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:52px}
+.row{display:flex;align-items:center;gap:12px;padding:0 16px;height:56px}
 .row+.row{border-top:1px solid var(--edge)}
 .row label,.row .k{flex:1}
 .row .v{color:var(--mut);font-family:var(--m);font-size:13px;min-width:40px;text-align:right}
 .row input[type=range]{flex:1.3;accent-color:var(--acc)}
 .row input[type=color]{width:32px;height:32px;border:1px solid var(--edge);border-radius:50%;padding:0;background:none;overflow:hidden}
 .row input[type=color]::-webkit-color-swatch-wrapper{padding:0}.row input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
-.row select{border:1px solid var(--edge);background:rgba(0,0,0,.25);border-radius:10px;color:var(--ink);padding:6px 8px}
+.row select{height:34px;border:1px solid var(--edge);background:rgba(0,0,0,.25);border-radius:10px;color:var(--ink);padding:6px 8px}
 .row input[type=text],.row input[type=password],.row input[type=number]{flex:1.3;border:1px solid var(--edge);background:rgba(0,0,0,.25);border-radius:10px;text-align:right;color:var(--ink);padding:7px 10px;min-width:0}
 .sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:999px;background:rgba(255,255,255,.15);position:relative;transition:background .15s;flex:none}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
@@ -123,8 +123,8 @@ h2{font-size:21px;font-weight:700;margin:20px 2px 4px}
 </section>
 <div class="card upd" id="upd" hidden><p id="updTxt"></p><button class="btn pri" onclick="installUpd()">Aktualizuj</button></div>
 <div class="stats">
-<div class="card stat"><div class="ring"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle id="rW" cx="23" cy="23" r="19" fill="none" stroke="#5AA9FF" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 120"/></svg><em id="rWt">–</em></div><div><b>Wi-Fi</b><small class="mono" id="sW">– dBm</small></div></div>
-<div class="card stat"><div class="ic" id="icHA"><i class="dot" id="dHA"></i></div><div><b id="sHA">HA</b><small>MQTT</small></div></div>
+<div class="card stat"><div class="ring"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle id="rW" cx="23" cy="23" r="19" fill="none" stroke="#5AA9FF" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 120"/></svg><em id="rWt">–</em></div><div><b id="sWq">Wi-Fi</b><small id="sW">– dBm</small></div></div>
+<div class="card stat"><div class="ic" id="icHA"><i class="dot" id="dHA"></i></div><div><b id="sHA">HA</b><small>Home Assistant</small></div></div>
 <div class="card stat"><div class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#9DA6C7" stroke-width="1.8"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></svg></div><div><b id="sUp">–</b><small>działa od</small></div></div>
 <div class="card stat"><div class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#9DA6C7" stroke-width="1.8"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 1.5v2.5M12 1.5v2.5M8 16v2.5M12 16v2.5M1.5 8H4M1.5 12H4M16 8h2.5M16 12h2.5"/></svg></div><div><b id="sFw">–</b><small>firmware</small></div></div>
 </div>
@@ -156,15 +156,15 @@ h2{font-size:21px;font-weight:700;margin:20px 2px 4px}
 <h2>Styl oczu</h2>
 <p class="sub">Zmienia się od razu i zostaje zapisany.</p>
 <div class="styles" id="styles"></div>
-<div class="two" style="margin-top:18px">
-<section><h3 class="sub" style="margin-bottom:8px">Kolory</h3><div class="card group">
+<div class="two">
+<section><h2>Kolory</h2><p class="sub">Źrenica, tło i dodatki są wspólne dla wszystkich stylów.</p><div class="card group">
 <div class="row"><label for="c-iris">Tęczówka</label><input type="color" id="c-iris" data-k="iris"></div>
 <div class="row"><label for="c-pupil">Źrenica</label><input type="color" id="c-pupil" data-k="pupil"></div>
 <div class="row"><label for="c-bg">Tło ekranu</label><input type="color" id="c-bg" data-k="bg"></div>
 <div class="row"><label for="c-heart">Serduszka i rumieńce</label><input type="color" id="c-heart" data-k="heart"></div>
 <div class="row"><label for="c-star">Gwiazdki</label><input type="color" id="c-star" data-k="star"></div>
 </div></section>
-<section><h3 class="sub" style="margin-bottom:8px">Ekrany</h3><div class="card group">
+<section><h2>Ekrany</h2><p class="sub">Ustawienia wyświetlaczy i startu.</p><div class="card group">
 <div class="row"><label for="o-l">Obrót lewego oka</label><select id="o-l" data-k="rotLeft"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
 <div class="row"><label for="o-r">Obrót prawego oka</label><select id="o-r" data-k="rotRight"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
 <div class="row"><label for="o-m">Mina po włączeniu</label><select id="o-m" data-k="defaultMood"></select></div>
@@ -172,7 +172,7 @@ h2{font-size:21px;font-weight:700;margin:20px 2px 4px}
 <div class="row"><label for="s-bl">Rumieńce przy uśmiechu</label><input type="checkbox" class="sw" id="s-bl" data-k="blush"></div>
 </div></section>
 </div>
-<h3 class="sub" style="margin:18px 2px 8px">Zachowanie</h3>
+<h2>Zachowanie</h2><p class="sub">Jak panda patrzy, mruga i się wygłupia.</p>
 <div class="card group">
 <div class="row"><label for="r-is">Wielkość tęczówki</label><input type="range" id="r-is" min="60" max="115" data-k="irisSize"><span class="v"></span></div>
 <div class="row"><label for="r-ps">Wielkość źrenicy</label><input type="range" id="r-ps" min="20" max="90" data-k="pupilSize"><span class="v"></span></div>
@@ -252,8 +252,8 @@ $('#moodName').textContent=nameOf(S.miny,m);$('#now').textContent=`styl ${nameOf
 function renderConn(){const n=S.net;const w=n.rssi>-60?'mocne':n.rssi>-72?'dobre':'słabe';
 $('#dW').className='dot '+(n.rssi>-75?'ok':'bad');$('#tW').textContent='Wi-Fi '+w;
 $('#dM').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#tM').textContent=n.mqttConnected?'Home Assistant':(n.mqttHost?'Brak połączenia z HA':'HA nieskonfigurowany');
-$('#dHA').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#sHA').textContent=n.mqttConnected?'połączony':(n.mqttHost?'brak':'wyłączony');
-const pc=Math.max(0,Math.min(100,2*(n.rssi+100)));$('#rW').setAttribute('stroke-dasharray',(pc*1.19).toFixed(1)+' 120');$('#rW').setAttribute('stroke',pc>50?'#3DDC84':pc>30?'#FFC857':'#FF6B6B');$('#rWt').textContent=pc+'%';$('#sW').textContent=n.rssi+' dBm · '+n.ip;$('#sFw').textContent=S.fw;
+$('#dHA').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#sHA').textContent=n.mqttConnected?'Połączony':(n.mqttHost?'Brak':'Wyłączony');
+const pc=Math.max(0,Math.min(100,2*(n.rssi+100)));$('#rW').setAttribute('stroke-dasharray',(pc*1.19).toFixed(1)+' 120');$('#rW').setAttribute('stroke',pc>50?'#3DDC84':pc>30?'#FFC857':'#FF6B6B');$('#rWt').textContent=pc+'%';$('#sWq').textContent=pc>70?'Mocne':pc>40?'Dobre':'Słabe';$('#sW').textContent=n.rssi+' dBm';$('#sFw').textContent=S.fw;
 $('#i-fw').textContent=S.fw;$('#i-ip').textContent=n.ip;$('#i-rssi').textContent=n.rssi+' dBm';
 const u=n.uptime,d=Math.floor(u/86400),h=Math.floor(u%86400/3600),mi=Math.floor(u%3600/60);$('#i-up').textContent=(d?d+' d ':'')+(h?h+' h ':'')+mi+' min';$('#sUp').textContent=d?d+' d '+h+' h':h?h+' h '+mi+' min':mi+' min';
 const up=S.update||{};const b=$('#upd');if(up.available&&up.status!=='pobieranie'){b.hidden=false;$('#updTxt').textContent=`Dostępna wersja ${up.latest}`}else b.hidden=true;
