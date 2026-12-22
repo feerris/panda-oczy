@@ -15,10 +15,12 @@ const char* const STYLE_IDS[STYLE_COUNT] = { "kawaii", "kot", "robot", "smok" };
 const char* const STYLE_NAMES[STYLE_COUNT] = { "Kawaii", "Kot", "Robot", "Smok" };
 
 const char* const ICON_IDS[ICON_COUNT] = {
-  "drukarka", "zmywarka", "pralka", "poczta", "dzwonek", "uwaga", "ok"
+  "drukarka", "zmywarka", "pralka", "poczta", "dzwonek", "uwaga", "ok",
+  "choinka", "prezent", "fajerwerki", "medal", "rower"
 };
 const char* const ICON_NAMES[ICON_COUNT] = {
-  "Drukarka", "Zmywarka", "Pralka", "Poczta", "Dzwonek", "Uwaga", "OK"
+  "Drukarka", "Zmywarka", "Pralka", "Poczta", "Dzwonek", "Uwaga", "OK",
+  "Choinka", "Prezent", "Fajerwerki", "Medal", "Rower"
 };
 
 int iconFromId(const char* id) {
@@ -88,6 +90,7 @@ void settingsLoad() {
   settings.defaultMood = prefs.getUChar("defM",   settings.defaultMood);
   settings.blush       = prefs.getBool("blush",   settings.blush);
   settings.quirks      = prefs.getUChar("quirk",  settings.quirks);
+  settings.xmas        = prefs.getBool("xmas",    settings.xmas);
   loadStr("host",  settings.hostname,  sizeof(settings.hostname));
   loadStr("ppass", settings.panelPass, sizeof(settings.panelPass));
   loadStr("mHost", settings.mqttHost,  sizeof(settings.mqttHost));
@@ -120,6 +123,7 @@ void settingsSave() {
   prefs.putUChar("defM",  settings.defaultMood);
   prefs.putBool("blush",  settings.blush);
   prefs.putUChar("quirk", settings.quirks);
+  prefs.putBool("xmas",   settings.xmas);
   prefs.putString("host",  settings.hostname);
   prefs.putString("ppass", settings.panelPass);
   prefs.putString("mHost", settings.mqttHost);

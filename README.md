@@ -79,6 +79,12 @@ Wyślij na temat `panda/spojrz` kierunek `lewo`, `prawo`, `gora`, `dol` albo `sr
 
 Na temat `panda/ikona` wyślij `drukarka`, `zmywarka`, `pralka`, `poczta`, `dzwonek`, `uwaga` albo `ok`, albo JSON `{"ikona":"pralka","sekundy":10}`. Ikona pokaże się zamiast oczu na podany czas. W HA jest do tego skrypt `script.panda_ikona`.
 
+### Tryb świąteczny i postęp wydruku
+
+- `switch.panda_tryb_swiateczny`: śnieg na oczach i co kilka minut choinka albo prezent.
+- Temat `panda/postep` przyjmuje `0`–`100` (pierścień postępu wokół oka) albo `koniec` (pierścień znika). Bez nowych danych pierścień znika sam po 15 minutach.
+- Nowe ikony: `choinka`, `prezent`, `fajerwerki`, `medal`, `rower` (animowany rower szosowy).
+
 ### Aktualizacje
 
 Panda co 12 godzin sprawdza, czy na https://feerris.github.io/panda-oczy/ jest nowsza wersja. Gdy jest, w panelu pojawia się przycisk „Aktualizuj teraz”, a w HA encja `update.panda_firmware` pokazuje aktualizację tak samo jak przy innych urządzeniach.

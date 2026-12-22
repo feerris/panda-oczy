@@ -128,6 +128,7 @@ nav button.on{color:var(--ink);font-weight:600}nav button.on b{background:var(--
 <div class="row"><label for="r-lk">Rozglądanie się</label><input type="range" id="r-lk" min="0" max="100" data-k="lookAmount" data-u="%"><span class="v"></span></div>
 <div class="row"><label for="r-q">Charakter</label><input type="range" id="r-q" min="0" max="100" data-k="quirks" data-u="%"><span class="v"></span></div>
 <div class="row"><label for="s-bl">Rumieńce przy uśmiechu</label><input type="checkbox" class="sw" id="s-bl" data-k="blush"></div>
+<div class="row"><label for="s-xm">Tryb świąteczny</label><input type="checkbox" class="sw" id="s-xm" data-k="xmas"></div>
 </div>
 <p class="note">Charakter to wybryki: oczko, zerkanie, zez, ziewanie. Przy 0% ich nie ma.</p>
 <h2>Ekrany</h2>

@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.3.2"
+#define FW_VERSION "1.4.0"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
@@ -45,6 +45,11 @@ enum EventIcon : uint8_t {
   ICON_BELL,
   ICON_WARNING,
   ICON_OK,
+  ICON_TREE,
+  ICON_GIFT,
+  ICON_FIREWORKS,
+  ICON_MEDAL,
+  ICON_BIKE,
   ICON_COUNT
 };
 extern const char* const ICON_IDS[ICON_COUNT];
@@ -68,6 +73,7 @@ struct Settings {
   uint8_t  defaultMood = MOOD_NORMAL;
   bool     blush       = true; // rumieńce przy szczęśliwej minie
   uint8_t  quirks      = 50;   // charakter: jak często wybryki (0 = wyłączone)
+  bool     xmas        = false; // tryb świąteczny: śnieg i świąteczne ikony
 
   // --- sieć ---
   char     hostname[32]  = "panda";

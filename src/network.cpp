@@ -28,6 +28,7 @@ static uint32_t nextMqttTry = 0;
 static volatile bool mqttReconfigure = false;
 static volatile bool moodDirty = true;
 static volatile bool styleDirty = true;
+static volatile bool xmasDirty = true;
 
 // aktualizacja z internetu (GitHub Pages)
 static String   latestVersion = "";
@@ -210,6 +211,22 @@ static void publishDiscovery() {
     mqtt.publish((String("homeassistant/button/") + deviceId + "/mrugnij/config").c_str(),
                  (const uint8_t*)buf, n, true);
   }
+  {  // switch: tryb świąteczny
+    JsonDocument d;
+    d["name"] = "Tryb świąteczny";
+    d["uniq_id"] = deviceId + "_swieta";
+    d["obj_id"] = String(settings.baseTopic) + "_tryb_swiateczny";
+    d["cmd_t"] = topic("swieta/set");
+    d["stat_t"] = topic("swieta/state");
+    d["pl_on"] = "ON";
+    d["pl_off"] = "OFF";
+    d["avty_t"] = avty;
+    d["icon"] = "mdi:pine-tree";
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/switch/") + deviceId + "/swieta/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
   {  // button: puść oczko
     JsonDocument d;
     d["name"] = "Puść oczko";
@@ -275,6 +292,14 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
     styleDirty = true;
   } else if (tp == topic("mrugnij")) {
     eyesBlink();
+  } else if (tp == topic("swieta/set")) {
+    bool on = msg.equalsIgnoreCase("ON") || msg == "1" || msg.equalsIgnoreCase("true");
+    if (on != settings.xmas) { settings.xmas = on; settingsSave(); }
+    xmasDirty = true;
+  } else if (tp == topic("postep")) {
+    // 0..100 albo "koniec"
+    if (msg.length() && isdigit((unsigned char)msg[0])) eyesSetProgress(msg.toInt());
+    else eyesSetProgress(-1);
   } else if (tp == topic("update/install")) {
     updateInstallReq = true;
   } else if (tp == topic("ikona")) {
@@ -336,6 +361,9 @@ static void mqttLoop() {
     mqtt.subscribe(topic("oczko").c_str());
     mqtt.subscribe(topic("spojrz").c_str());
     mqtt.subscribe(topic("ikona").c_str());
+    mqtt.subscribe(topic("swieta/set").c_str());
+    mqtt.subscribe(topic("postep").c_str());
+    xmasDirty = true;
     mqtt.subscribe(topic("update/install").c_str());
     updateDirty = true;
     styleDirty = true;
@@ -353,6 +381,10 @@ static void mqttLoop() {
     moodDirty = false;
     lastPublishedMood = base;
     mqtt.publish(topic("mina/state").c_str(), MOOD_IDS[base], true);
+  }
+  if (xmasDirty) {
+    xmasDirty = false;
+    mqtt.publish(topic("swieta/state").c_str(), settings.xmas ? "ON" : "OFF", true);
   }
   if (updateDirty) {
     updateDirty = false;
@@ -405,6 +437,7 @@ static void sendState() {
   c["defaultMood"] = MOOD_IDS[settings.defaultMood];
   c["blush"] = settings.blush;
   c["quirks"] = settings.quirks;
+  c["xmas"] = settings.xmas;
 
   for (int i = 0; i < ICON_COUNT; i++) {
     d["ikony"][i]["id"] = ICON_IDS[i];
@@ -464,6 +497,7 @@ static void handleConfig() {
   if (d["lookAmount"].is<int>()) settings.lookAmount = clampU8(d["lookAmount"], 0, 100);
   if (d["blush"].is<bool>())     settings.blush = d["blush"];
   if (d["quirks"].is<int>())     settings.quirks = clampU8(d["quirks"], 0, 100);
+  if (d["xmas"].is<bool>())      { settings.xmas = d["xmas"]; xmasDirty = true; }
   bool rot = false;
   if (d["rotLeft"].is<int>())  { settings.rotLeft = clampU8(d["rotLeft"], 0, 3); rot = true; }
   if (d["rotRight"].is<int>()) { settings.rotRight = clampU8(d["rotRight"], 0, 3); rot = true; }

@@ -48,6 +48,18 @@ static volatile uint32_t pendingIconMs = 0;
 static int      curIcon = -1;
 static uint32_t iconStart = 0, iconUntil = 0;
 
+// postęp (np. wydruku) jako pierścień
+static volatile int      pendingProgress = -2;   // -2 = brak zmiany
+static int      progressPct = -1;
+static uint32_t progressUntil = 0;
+
+// tryb świąteczny: śnieg i co jakiś czas ikona
+struct Flake { float x, y, v; uint8_t r; };
+static Flake    flakes[2][18];
+static bool     flakesInit = false;
+static uint32_t lastFlakeMs = 0;
+static uint32_t nextXmasIcon = 0;
+
 // płynne przejścia (mrugnięcie przy zmianie miny/stylu, otwarcie oczu przy starcie)
 static int      lastVisual = -1, prevVisual = -1;
 static uint8_t  lastStyle = 255;
@@ -99,6 +111,8 @@ void eyesShowMood(Mood m, uint32_t ms) {
 }
 void eyesBlink() { pendingBlink = true; }
 void eyesWink() { pendingWink = true; }
+void eyesSetProgress(int pct) { pendingProgress = pct < 0 ? -1 : (pct > 100 ? 100 : pct); }
+
 void eyesShowIcon(int icon, uint32_t ms) {
   if (icon < 0 || icon >= ICON_COUNT) return;
   pendingIconMs = ms;
@@ -442,6 +456,133 @@ static void drawIcon(int icon, float tm, bool right) {
       spr.fillCircle(CX, 167 + by, 10, TFT_BLACK);
       break;
     }
+    case ICON_TREE: {
+      uint16_t g1 = c565(0x2E8B3A), g2 = c565(0x3FA34D);
+      spr.fillTriangle(CX, 40 + by, 70, 110 + by, 170, 110 + by, g2);
+      spr.fillTriangle(CX, 75 + by, 55, 150 + by, 185, 150 + by, g1);
+      spr.fillTriangle(CX, 110 + by, 42, 190 + by, 198, 190 + by, g2);
+      spr.fillRect(CX - 12, 190 + by, 24, 22, c565(0x7A4A22));
+      static const uint32_t bc[4] = {0xE74C3C, 0xF5B700, 0x4FC3F7, 0xEC6CC8};
+      static const int bx[7] = {104, 140, 88, 128, 160, 76, 150};
+      static const int byy[7] = {95, 102, 132, 140, 128, 175, 172};
+      for (int i = 0; i < 7; i++) {
+        bool on = ((int)(tm * 2.5f) + i) % 3 != 0;
+        uint32_t col = bc[i % 4];
+        spr.fillCircle(bx[i], byy[i] + by, 7, c565(on ? col : mixRGB(col, 0x000000, 0.55f)));
+      }
+      uint16_t gold = c565(0xFFD23F);
+      float k = 1.0f + 0.15f * sinf(tm * 4);
+      for (int i = 0; i < 5; i++) {
+        float a0 = -PI / 2 + i * 2 * PI / 5, a1 = a0 + PI / 5, a2 = a0 - PI / 5;
+        float cy = 36 + by;
+        spr.fillTriangle(CX, cy, CX + cosf(a0) * 18 * k, cy + sinf(a0) * 18 * k,
+                         CX + cosf(a1) * 7 * k, cy + sinf(a1) * 7 * k, gold);
+        spr.fillTriangle(CX, cy, CX + cosf(a0) * 18 * k, cy + sinf(a0) * 18 * k,
+                         CX + cosf(a2) * 7 * k, cy + sinf(a2) * 7 * k, gold);
+      }
+      break;
+    }
+    case ICON_GIFT: {
+      float wob = sinf(tm * 6) * 3;
+      uint16_t red = c565(0xD63B3B), gold = c565(0xF5C542);
+      spr.fillRoundRect(55 + wob, 110 + by, 130, 90, 8, red);
+      spr.fillRoundRect(48 + wob, 92 + by, 144, 26, 6, c565(0xE85050));
+      spr.fillRect(CX - 9 + wob, 92 + by, 18, 108, gold);
+      spr.fillEllipse(CX - 24 + wob, 78 + by, 26, 15, gold);
+      spr.fillEllipse(CX + 24 + wob, 78 + by, 26, 15, gold);
+      spr.fillEllipse(CX - 24 + wob, 78 + by, 13, 7, red);
+      spr.fillEllipse(CX + 24 + wob, 78 + by, 13, 7, red);
+      spr.fillCircle(CX + wob, 84 + by, 11, gold);
+      break;
+    }
+    case ICON_FIREWORKS: {
+      static const int fx[3] = {78, 160, 118};
+      static const int fy[3] = {90, 80, 160};
+      static const uint32_t fc[3] = {0xFFD23F, 0xEC6CC8, 0x4FC3F7};
+      for (int b = 0; b < 3; b++) {
+        float ph = fmodf(tm / 1.6f + b * 0.33f, 1.0f);
+        float r = 12 + ph * 62;
+        uint16_t col = c565(mixRGB(fc[b], settings.bgColor, ph * ph));
+        for (int i = 0; i < 12; i++) {
+          float a = i * PI / 6 + b;
+          spr.drawWideLine(fx[b] + cosf(a) * r * 0.55f, fy[b] + sinf(a) * r * 0.55f,
+                           fx[b] + cosf(a) * r, fy[b] + sinf(a) * r, 4, col);
+        }
+        if (ph < 0.2f) spr.fillCircle(fx[b], fy[b], 6, c565(0xFFFFFF));
+      }
+      break;
+    }
+    case ICON_MEDAL: {
+      spr.fillTriangle(88, 30 + by, 118, 30 + by, 132, 110 + by, c565(0xD63B3B));
+      spr.fillTriangle(88, 30 + by, 102, 110 + by, 132, 110 + by, c565(0xD63B3B));
+      spr.fillTriangle(122, 30 + by, 152, 30 + by, 108, 110 + by, c565(0x2F6FD6));
+      spr.fillTriangle(152, 30 + by, 138, 110 + by, 108, 110 + by, c565(0x2F6FD6));
+      spr.fillCircle(CX, 148 + by, 58, c565(0xB8860B));
+      spr.fillCircle(CX, 148 + by, 50, c565(0xF5C542));
+      uint16_t dk = c565(0xC9961A);
+      for (int i = 0; i < 5; i++) {
+        float a0 = -PI / 2 + i * 2 * PI / 5, a1 = a0 + PI / 5, a2 = a0 - PI / 5;
+        float cy = 150 + by;
+        spr.fillTriangle(CX, cy, CX + cosf(a0) * 30, cy + sinf(a0) * 30, CX + cosf(a1) * 12, cy + sinf(a1) * 12, dk);
+        spr.fillTriangle(CX, cy, CX + cosf(a0) * 30, cy + sinf(a0) * 30, CX + cosf(a2) * 12, cy + sinf(a2) * 12, dk);
+      }
+      float sh = fmodf(tm * 0.8f, 1.0f);
+      if (sh < 0.3f) spr.fillCircle(CX - 30 + sh * 200, 125 + by, 6, c565(0xFFFFFF));
+      break;
+    }
+    case ICON_BIKE: {
+      // rower szosowy: kręcące się koła i korba, przesuwająca się droga
+      uint16_t frame = c565(settings.irisColor);
+      uint16_t tyre = c565(0xE6E6E6), spoke = c565(0x8A8A8A), road = c565(0x6B6B6B);
+      float yb = 4 * sinf(tm * 12);   // lekkie podskakiwanie
+      for (int i = 0; i < 8; i++) {
+        float x = i * 40 - fmodf(tm * 140, 40);
+        spr.drawFastHLine(x, 198, 20, road);
+      }
+      spr.drawFastHLine(20, 190, 200, road);
+      for (int i = 0; i < 3; i++) {
+        float x = 10 + fmodf(tm * 200 + i * 23, 30);
+        spr.drawFastHLine(x, 120 + i * 14, 14, spoke);
+      }
+      const float rx = 72, fx2 = 172, wy = 152 + yb, wr = 36;
+      float rot = -tm * 9;
+      for (int w = 0; w < 2; w++) {
+        float cx = w ? fx2 : rx;
+        for (int k = 0; k < 6; k++) {
+          float a = rot + k * PI / 3;
+          spr.drawLine(cx, wy, cx + cosf(a) * (wr - 3), wy + sinf(a) * (wr - 3), spoke);
+        }
+        spr.drawCircle(cx, wy, wr, tyre);
+        spr.drawCircle(cx, wy, wr - 1, tyre);
+        spr.drawCircle(cx, wy, wr - 2, tyre);
+        spr.fillCircle(cx, wy, 3, tyre);
+      }
+      float bbx = 116, bby = 154 + yb;          // suport
+      float stx = 104, sty = 100 + yb;          // góra rury podsiodłowej
+      float htx = 160, hty = 102 + yb;          // góra główki ramy
+      float hbx = 164, hby = 116 + yb;          // dół główki ramy
+      spr.drawWideLine(rx, wy, bbx, bby, 5, frame);      // dolne widełki
+      spr.drawWideLine(rx, wy, stx, sty, 5, frame);      // górne widełki
+      spr.drawWideLine(stx, sty, bbx, bby, 6, frame);    // rura podsiodłowa
+      spr.drawWideLine(stx, sty, htx, hty, 6, frame);    // rura górna
+      spr.drawWideLine(hbx, hby, bbx, bby, 7, frame);    // rura dolna
+      spr.drawWideLine(htx, hty, hbx, hby, 7, frame);    // główka
+      spr.drawWideLine(hbx, hby, fx2, wy, 5, frame);     // widelec
+      spr.drawWideLine(stx - 2, sty, stx - 5, sty - 12, 4, tyre);   // sztyca
+      spr.drawWideLine(stx - 18, sty - 14, stx + 8, sty - 14, 6, c565(0x2B2B2B)); // siodło
+      spr.drawWideLine(htx, hty, htx + 10, hty - 6, 4, tyre);       // mostek
+      spr.drawWideLine(htx + 10, hty - 6, htx + 22, hty - 5, 4, tyre);  // kierownica
+      spr.drawWideLine(htx + 22, hty - 5, htx + 25, hty + 6, 4, tyre);  // baranek
+      spr.drawWideLine(htx + 25, hty + 6, htx + 18, hty + 14, 4, tyre);
+      float ca = tm * 9;
+      float px1 = bbx + cosf(ca) * 15, py1 = bby + sinf(ca) * 15;
+      float px2 = bbx - cosf(ca) * 15, py2 = bby - sinf(ca) * 15;
+      spr.drawWideLine(px2, py2, px1, py1, 4, c565(0xBDBDBD));      // korba
+      spr.fillCircle(bbx, bby, 8, c565(0x9E9E9E));                  // zębatka
+      spr.drawWideLine(px1 - 6, py1, px1 + 6, py1, 4, c565(0x2B2B2B)); // pedały
+      spr.drawWideLine(px2 - 6, py2, px2 + 6, py2, 4, c565(0x2B2B2B));
+      break;
+    }
     case ICON_OK:
     default: {
       float k = 0.92f + 0.08f * pulse;
@@ -450,6 +591,36 @@ static void drawIcon(int icon, float tm, bool right) {
       thick(108, 152 + by, 165, 92 + by, 16, white);
       break;
     }
+  }
+}
+
+// pierścień postępu (od góry, zgodnie z ruchem wskazówek)
+static void drawProgressRing(int pct) {
+  uint16_t bgc = c565(mixRGB(settings.irisColor, settings.bgColor, 0.8f));
+  uint16_t fg = c565(mixRGB(settings.irisColor, 0xFFFFFF, 0.25f));
+  spr.drawArc(CX, CY, 119, 110, 0, 360, bgc, c565(settings.bgColor), false);
+  if (pct <= 0) return;
+  int span = pct * 360 / 100;
+  // w TFT_eSPI kąt 0 jest na dole; góra to 180
+  int start = 180, end = 180 + span;
+  if (end <= 360) spr.drawArc(CX, CY, 119, 110, start, end, fg, c565(settings.bgColor), true);
+  else {
+    spr.drawArc(CX, CY, 119, 110, start, 360, fg, c565(settings.bgColor), true);
+    spr.drawArc(CX, CY, 119, 110, 0, end - 360, fg, c565(settings.bgColor), true);
+  }
+}
+
+static void drawSnow(int eye, float dt) {
+  if (!flakesInit) {
+    for (int e = 0; e < 2; e++)
+      for (auto &f : flakes[e]) { f.x = random(0, W); f.y = random(0, H); f.v = frand(18, 45); f.r = random(1, 4); }
+    flakesInit = true;
+  }
+  for (auto &f : flakes[eye]) {
+    f.y += f.v * dt;
+    f.x += sinf((f.y + f.v) * 0.05f) * 0.4f;
+    if (f.y > H + 4) { f.y = -4; f.x = random(0, W); }
+    spr.fillCircle(f.x, f.y, f.r, TFT_WHITE);
   }
 }
 
@@ -686,6 +857,26 @@ void eyesLoop() {
   }
   if (curIcon >= 0 && (int32_t)(now - iconUntil) >= 0) curIcon = -1;
 
+  if (pendingProgress != -2) {
+    progressPct = pendingProgress;
+    pendingProgress = -2;
+    progressUntil = now + 15UL * 60UL * 1000UL;   // bez nowych danych przez 15 min pierścień znika
+  }
+  if (progressPct >= 0 && (int32_t)(now - progressUntil) >= 0) progressPct = -1;
+
+  if (settings.xmas && curIcon < 0 && m == MOOD_NORMAL) {
+    if (nextXmasIcon == 0) nextXmasIcon = now + 60000;
+    else if ((int32_t)(now - nextXmasIcon) >= 0) {
+      curIcon = random(0, 2) ? ICON_TREE : ICON_GIFT;
+      iconStart = now;
+      iconUntil = now + 6000;
+      nextXmasIcon = now + random(120, 240) * 1000UL;
+    }
+  }
+  float dtSnow = lastFlakeMs ? (now - lastFlakeMs) / 1000.0f : 0;
+  if (dtSnow > 0.2f) dtSnow = 0.2f;
+  lastFlakeMs = now;
+
   // co ma być widać: mina albo ikona (100+)
   int visual = curIcon >= 0 ? 100 + curIcon : (int)m;
   if (firstFrame) {
@@ -718,6 +909,8 @@ void eyesLoop() {
     eyeAdjX = quirkCross(eye, now);
     if (drawVisual >= 100) drawIcon(drawVisual - 100, (now - iconStart) / 1000.0f, eye == 1);
     else renderEye(eye == 1, (Mood)drawVisual, now, open * quirkOpen(eye, now));
+    if (progressPct >= 0 && drawVisual < 100) drawProgressRing(progressPct);
+    if (settings.xmas && drawVisual != 100 + ICON_FIREWORKS) drawSnow(eye, dtSnow);
     if (curtain > 0.01f) drawLids(eye == 1, CX, CY, (1.0f - curtain) * 135, 0, c565(settings.bgColor));
     selectEye(eye);
     spr.pushSprite(0, 0);
