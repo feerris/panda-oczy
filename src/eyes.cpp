@@ -857,6 +857,21 @@ static void drawIcon(int icon, float tm, bool right) {
       spr.fillCircle(120, y0 - 14, 7, lamp);
       break;
     }
+    case ICON_PAW: {
+      // ślad łapy: poduszka i cztery palce, delikatnie "stąpa" (pulsuje kolejno)
+      uint32_t base = 0xE0A458;                                           // ciepły złoty, jak sierść goldena
+      uint16_t c = c565(base);
+      float k = 1.0f + 0.05f * sinf(tm * 4);
+      spr.fillEllipse(CX, CY + 30 + by, 48 * k, 40 * k, c);
+      spr.fillCircle(CX - 30, CY + 6 + by, 24 * k, c);
+      spr.fillCircle(CX + 30, CY + 6 + by, 24 * k, c);
+      const float tx[4] = {-58, -22, 22, 58}, ty[4] = {-30, -56, -56, -30};
+      for (int i = 0; i < 4; i++) {
+        float st = 1.0f + 0.12f * max(0.0f, sinf(tm * 5 - i * 0.9f));
+        spr.fillEllipse(CX + tx[i], CY + ty[i] + by, 19 * st, 23 * st, c);
+      }
+      break;
+    }
     case ICON_OK:
     default: {
       float k = 0.92f + 0.08f * pulse;
@@ -1292,7 +1307,7 @@ void eyesLoop() {
     progressUntil = now + 15UL * 60UL * 1000UL;   // bez nowych danych przez 15 min pierścień znika
   }
   if (progressPct >= 0 && (int32_t)(now - progressUntil) >= 0) progressPct = -1;
-  // podczas druku: co 5 min (i przy 25/50/75%) na 12 s oko "drukuje się", potem ekran z czasem do końca
+  // podczas druku: co 5 min (i przy 25/50/75%) na 20 s oko "drukuje się" (12 s), potem ekran z czasem do końca
   if (progressPct >= 0 && progressPct < 100) {
     int ms = progressPct >= 75 ? 75 : progressPct >= 50 ? 50 : progressPct >= 25 ? 25 : 0;
     if (nextPrintShow == 0) { nextPrintShow = now + 20000; lastMilestone = ms; }
@@ -1307,7 +1322,7 @@ void eyesLoop() {
     nextPrintShow = 0;
     printSeqStart = 0;
   }
-  if (printSeqStart && (curIcon >= 0 || now - printSeqStart > 12000)) printSeqStart = 0;
+  if (printSeqStart && (curIcon >= 0 || now - printSeqStart > 20000)) printSeqStart = 0;
 
   if (settings.xmas && curIcon < 0 && m == MOOD_NORMAL) {
     if (nextXmasIcon == 0) nextXmasIcon = now + 60000;
@@ -1328,7 +1343,7 @@ void eyesLoop() {
   if (!cdActive) cdUntil = 0;
   int visual = curIcon >= 0 ? 100 + curIcon : (int)m;
   if (cdActive && curIcon < 0) visual = 302;
-  if (curIcon < 0 && printSeqStart) visual = (now - printSeqStart < 8000) ? 300 : 301;   // 300 = oko-druk, 301 = ekran z czasem
+  if (curIcon < 0 && printSeqStart) visual = (now - printSeqStart < 12000) ? 300 : 301;   // 300 = oko-druk, 301 = ekran z czasem
   if (firstFrame) {
     firstFrame = false;
     lastVisual = visual;
