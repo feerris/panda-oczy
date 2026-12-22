@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.3.0"
+#define FW_VERSION "1.3.1"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
