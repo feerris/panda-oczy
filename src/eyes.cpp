@@ -398,13 +398,39 @@ static void drawIcon(int icon, float tm, bool right) {
 
   switch (icon) {
     case ICON_PRINTER: {
-      uint16_t body = c565(0x5A6270);
-      spr.fillRoundRect(80, 52 + by, 80, 45, 6, white);                 // papier z góry
-      spr.fillRoundRect(42, 90 + by, 156, 72, 14, body);                // korpus
-      spr.fillRoundRect(58, 150 + by, 124, 50, 6, white);               // wydruk
-      thick(95, 175 + by, 113, 190 + by, 7, c565(0x2ECC71));            // ✓
-      thick(113, 190 + by, 148, 160 + by, 7, c565(0x2ECC71));
-      spr.fillCircle(176, 110 + by, 6, c565(mixRGB(0x2ECC71, 0x000000, 1 - pulse)));
+      // drukarka 3D: rama, belka z głowicą, stół i model rosnący warstwami
+      uint16_t frame = c565(0x5A6270), dark = c565(0x2B3038);
+      uint16_t fil = c565(settings.irisColor), green = c565(0x2ECC71);
+      int y0 = 48 + by;
+      spr.fillRoundRect(46, y0, 148, 150, 12, frame);                    // obudowa
+      spr.fillRoundRect(56, y0 + 10, 128, 124, 6, dark);                 // wnętrze
+      spr.fillRect(46, y0 + 140, 148, 10, frame);                        // podstawa
+      // cykl: 4 s druku, potem 1.5 s gotowe
+      float cyc = fmodf(tm, 5.5f);
+      bool done = cyc > 4.0f;
+      float prog = done ? 1.0f : cyc / 4.0f;
+      int layers = 1 + (int)(prog * 9);
+      int plateY = y0 + 118;
+      spr.fillRect(64, plateY, 112, 6, c565(0xAAB2BD));                  // stół
+      // model: lekko zwężająca się wieża z warstw
+      for (int i = 0; i < layers && i < 10; i++) {
+        int w = 46 - i * 2;
+        int ly = plateY - 6 - i * 6;
+        spr.fillRect(CX - w / 2, ly, w, 5, fil);
+      }
+      int topY = plateY - 6 - (layers - 1) * 6;
+      int barY = topY - 16;
+      spr.fillRect(58, barY, 124, 5, c565(0xC9D1DA));                    // belka X
+      float hx = done ? 160 : CX + sinf(tm * 7.0f) * 20;                 // głowica jeździ po warstwie
+      spr.fillRoundRect(hx - 12, barY - 6, 24, 16, 3, c565(0xE8ECF0));
+      spr.fillTriangle(hx - 5, barY + 10, hx + 5, barY + 10, hx, barY + 16, c565(0xF0993B));
+      if (done) {
+        spr.fillCircle(CX, y0 + 50, 22, green);
+        thick(CX - 11, y0 + 50, CX - 3, y0 + 59, 5, white);
+        thick(CX - 3, y0 + 59, CX + 12, y0 + 41, 5, white);
+      } else {
+        spr.fillCircle(180, y0 + 145, 3, c565(mixRGB(0x2ECC71, 0x000000, 1 - pulse)));
+      }
       break;
     }
     case ICON_DISHWASHER: {
