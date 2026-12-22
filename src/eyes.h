@@ -15,6 +15,11 @@ void eyesSetProgress(int pct);                 // postęp (0..100) jako pierści
 void eyesLookAt(float x, float y, uint32_t ms);
 void eyesRequestRotation();                    // po zmianie obrotu w ustawieniach
 
+// Tryb nocny: w nocy ekrany gasną (po krótkiej "zasypiającej" minie).
+void eyesSetNight(bool night);                 // wołane co sekundę z pętli głównej
+void eyesWake(uint32_t ms);                    // obudź na chwilę (dotyk, komenda z panelu, ikona)
+bool eyesAsleep();                             // ekrany wygaszone
+
 Mood eyesBaseMood();
 Mood eyesCurrentMood();
 

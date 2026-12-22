@@ -10,3 +10,6 @@ void netResetWifi();
 
 // Wywołaj po zmianie miny, żeby HA dostał aktualny stan.
 void netNotifyMood();
+
+// Głaskanie: krótkie (false) albo długie (true) – trafia do HA jako zdarzenie.
+void netNotifyTouch(bool longPress);

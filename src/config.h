@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.5.2"
+#define FW_VERSION "1.6.0"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
@@ -75,6 +75,11 @@ struct Settings {
   bool     blush       = true; // rumieńce przy szczęśliwej minie
   uint8_t  quirks      = 50;   // charakter: jak często wybryki (0 = wyłączone)
   bool     xmas        = false; // tryb świąteczny: śnieg i świąteczne ikony
+  bool     nightOn     = true;  // tryb nocny: ekrany gasną w podanych godzinach
+  uint8_t  nightFrom   = 23;
+  uint8_t  nightTo     = 7;
+  bool     touchOn     = true;  // głaskanie: czujnik dotyku (taśma miedziana na PIN_TOUCH)
+  uint8_t  touchSens   = 60;    // czułość 0..100
   uint32_t styleIris[STYLE_COUNT] = {0x6B3E1F, 0x9BC53D, 0x00D8FF, 0xFF6A00}; // zapamiętany kolor tęczówki każdego stylu
 
   // --- sieć ---
@@ -88,6 +93,10 @@ struct Settings {
 };
 
 extern Settings settings;
+
+// odczyt czujnika dotyku (do kalibracji w panelu)
+extern volatile uint32_t touchRaw, touchBase, touchThr;
+extern volatile bool touchActive;
 
 void settingsLoad();
 void settingsSave();

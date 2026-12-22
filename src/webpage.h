@@ -49,7 +49,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .stat small{display:block;color:var(--mut);font-size:12px}
 .mono{font-family:var(--m);font-size:12px;color:var(--mut)}
 .upd{margin-top:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;border-color:rgba(90,169,255,.45);background:rgba(90,169,255,.12)}
-.upd[hidden]{display:none}.upd p{margin:0;flex:1}
+.upd[hidden],.pill[hidden]{display:none}.upd p{margin:0;flex:1}
 .tabs{display:flex;gap:8px;margin-bottom:0;position:sticky;top:0;z-index:3;padding:10px 0;overflow-x:auto}
 .tabs button{border:1px solid var(--edge);background:var(--glass);border-radius:999px;padding:9px 18px;font-weight:600;color:var(--ink);white-space:nowrap;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tabs button span{color:var(--mut);font-weight:500;margin-left:6px;font-size:13px}
@@ -119,7 +119,7 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 <div class="eyes"><div class="eye" id="eyeL"></div><div class="eye" id="eyeR"></div></div>
 <h1 id="moodName">Panda</h1>
 <div class="now" id="now">Łączenie…</div>
-<div class="conn"><span class="pill"><i class="dot" id="dW"></i><span id="tW">Wi-Fi</span></span><span class="pill"><i class="dot" id="dM"></i><span id="tM">Home Assistant</span></span></div>
+<div class="conn"><span class="pill"><i class="dot" id="dW"></i><span id="tW">Wi-Fi</span></span><span class="pill"><i class="dot" id="dM"></i><span id="tM">Home Assistant</span></span><span class="pill" id="pN" hidden>🌙 Śpi, ekrany zgaszone</span></div>
 </section>
 <div class="card upd" id="upd" hidden><p id="updTxt"></p><button class="btn pri" onclick="installUpd()">Aktualizuj</button></div>
 <div class="stats">
@@ -181,6 +181,18 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 <div class="row"><label for="r-q">Charakter</label><input type="range" id="r-q" min="0" max="100" data-k="quirks" data-u="%"><span class="v"></span></div>
 </div>
 <p class="note">Charakter to wybryki: oczko, zerkanie, zez, ziewanie. Przy 0% ich nie ma.</p>
+<div class="two">
+<section><h2>Noc</h2><p class="sub">Panda zasypia, a ekrany gasną. Dotyk lub komenda budzi ją na chwilę.</p><div class="card group">
+<div class="row"><label for="s-nt">Tryb nocny</label><input type="checkbox" class="sw" id="s-nt" data-k="nightOn"></div>
+<div class="row"><label for="n-from">Od godziny</label><select id="n-from" data-k="nightFrom" data-n="1"></select></div>
+<div class="row"><label for="n-to">Do godziny</label><select id="n-to" data-k="nightTo" data-n="1"></select></div>
+</div></section>
+<section><h2>Głaskanie</h2><p class="sub">Krótki dotyk to uśmiech, dłuższy to serduszka.</p><div class="card group">
+<div class="row"><label for="s-tc">Czujnik dotyku</label><input type="checkbox" class="sw" id="s-tc" data-k="touchOn"></div>
+<div class="row"><label for="r-ts">Czułość</label><input type="range" id="r-ts" min="0" max="100" data-k="touchSens" data-u="%"><span class="v"></span></div>
+<div class="row"><span class="k">Odczyt</span><i class="dot" id="tDot"></i><span class="v" id="tVal">–</span></div>
+</div><p class="note">Dotknij głowy pandy i patrz na odczyt. Gdy kropka nie zapala się, zwiększ czułość. Gdy zapala się sama, zmniejsz.</p></section>
+</div>
 </div>
 
 <div class="tab" id="t-ust">
@@ -249,7 +261,7 @@ function colors(){const c={...S.cfg};return c}
 function nameOf(list,id){const x=(list||[]).find(m=>m.id===id);return x?x.nazwa:id}
 function renderFace(){const c=colors(),m=S.widoczna||S.mina;$('#eyeL').innerHTML=eye(c.style,m,c,false);$('#eyeR').innerHTML=eye(c.style,m,c,true);
 $('#moodName').textContent=nameOf(S.miny,m);$('#now').textContent=`styl ${nameOf(S.style,c.style)}`+(S.widoczna&&S.widoczna!==S.mina?` · wraca do: ${nameOf(S.miny,S.mina)}`:'');$('#cM').textContent=S.miny.length}
-function renderConn(){const n=S.net;const w=n.rssi>-60?'mocne':n.rssi>-72?'dobre':'słabe';
+function renderConn(){const n=S.net;$('#pN').hidden=!S.noc;const w=n.rssi>-60?'mocne':n.rssi>-72?'dobre':'słabe';
 $('#dW').className='dot '+(n.rssi>-75?'ok':'bad');$('#tW').textContent='Wi-Fi '+w;
 $('#dM').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#tM').textContent=n.mqttConnected?'Home Assistant':(n.mqttHost?'Brak połączenia z HA':'HA nieskonfigurowany');
 $('#dHA').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#sHA').textContent=n.mqttConnected?'Połączony':(n.mqttHost?'Brak':'Wyłączony');
@@ -264,7 +276,7 @@ function renderStyles(){const g=$('#styles');g.innerHTML='';const c=colors();S.s
 b.innerHTML=eye(x.id,'normalna',{...c,iris:x.id===c.style?c.iris:((c.styleIris&&c.styleIris[S.style.indexOf(x)])||{kawaii:'#6B3E1F',kot:'#9BC53D',robot:'#00D8FF',smok:'#FF6A00'}[x.id])},false)+x.nazwa;
 b.onclick=async()=>{await post('/api/config',{style:x.id,save:true});await load();toast('Styl: '+x.nazwa)};g.appendChild(b)})}
 function renderIcons(){const g=$('#icons');if(g.children.length)return;S.ikony.forEach(x=>{const b=document.createElement('button');b.className='icn';b.innerHTML=`<i aria-hidden="true">${ICO[x.id]||'•'}</i>${x.nazwa}`;b.onclick=()=>{post(`/api/icon?i=${x.id}&s=${idur}`);toast(`${x.nazwa} przez ${idur>=60?'1,5 min':idur+' s'}`)};g.appendChild(b)})}
-function fillForm(){const c=S.cfg;const dm=$('#o-m');if(!dm.options.length)S.miny.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.nazwa;dm.appendChild(o)});
+function fillForm(){const c=S.cfg;['#n-from','#n-to'].forEach(q=>{const e=$(q);if(!e.options.length)for(let h=0;h<24;h++){const o=document.createElement('option');o.value=h;o.textContent=(h<10?'0':'')+h+':00';e.appendChild(o)}});const dm=$('#o-m');if(!dm.options.length)S.miny.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.nazwa;dm.appendChild(o)});
 $$('[data-k]').forEach(el=>{const k=el.dataset.k;if(el.type==='checkbox')el.checked=!!c[k];else el.value=c[k];showV(el)});
 const n=S.net;$('#n-h').value=n.mqttHost;$('#n-p').value=n.mqttPort;$('#n-u').value=n.mqttUser;$('#n-t').value=n.baseTopic;$('#n-n').value=n.hostname;
 $('#n-pw').placeholder=n.mqttPassSet?'bez zmian':'brak';$('#n-pp').placeholder=n.panelPassSet?'bez zmian':'ustaw hasło';
@@ -272,7 +284,7 @@ $('#netNote').textContent=n.panelPassSet?'':'Panel nie ma hasła. Każdy w Twoje
 function online(ok){if(ok)lastOk=Date.now();const on=Date.now()-lastOk<12000;$('#dOn').className='dot '+(on?'ok':'bad');$('#tOn').textContent=on?'online':'offline'}
 function tick(){const d=new Date();$('#clk').textContent=d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});$('#dte').textContent=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'})}
 function showV(el){const v=el.parentNode.querySelector('.v');if(v&&el.type==='range')v.textContent=el.value+(el.dataset.u||'')}
-function val(el){if(el.type==='checkbox')return el.checked;if(el.type==='range'||el.dataset.k.startsWith('rot'))return parseInt(el.value);return el.value}
+function val(el){if(el.type==='checkbox')return el.checked;if(el.type==='range'||el.dataset.n||el.dataset.k.startsWith('rot'))return parseInt(el.value);return el.value}
 function setDirty(d){dirty=d;$('#savebar').classList.toggle('show',d&&$('#t-wyglad').classList.contains('on'))}
 $$('[data-k]').forEach(el=>el.addEventListener('input',()=>{showV(el);const k=el.dataset.k,v=val(el);S.cfg[k]=v;renderFace();if(['iris','pupil','bg','heart','star','irisSize','pupilSize','blush'].includes(k)){renderMoods();renderStyles()}
 setDirty(true);clearTimeout(tmr);tmr=setTimeout(()=>post('/api/config',{[k]:v}),120)}));
@@ -287,10 +299,11 @@ $$('#dur button').forEach(b=>b.onclick=()=>{$$('#dur button').forEach(x=>x.class
 $$('#idur button').forEach(b=>b.onclick=()=>{$$('#idur button').forEach(x=>x.classList.remove('on'));b.classList.add('on');idur=+b.dataset.s});
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$$('.tab').forEach(t=>t.classList.remove('on'));$('#t-'+b.dataset.t).classList.add('on');setDirty(dirty)});
 async function load(){try{const r=await fetch('/api/state');S=await r.json();setDirty(false);fillForm();renderFace();renderMoods();renderStyles();renderIcons();renderConn();online(true)}catch(e){online(false);$('#now').textContent='Panda nie odpowiada. Sprawdź, czy jest włączona.'}}
-async function poll(){if(!S)return;try{const r=await fetch('/api/state');const n=await r.json();S.net=n.net;S.update=n.update;S.fw=n.fw;
+async function poll(){if(!S)return;try{const r=await fetch('/api/state');const n=await r.json();S.net=n.net;S.update=n.update;S.fw=n.fw;S.noc=n.noc;
 if(n.mina!==S.mina||n.widoczna!==S.widoczna){S.mina=n.mina;S.widoczna=n.widoczna;renderMoods();renderFace()}
 if(!dirty&&n.cfg.style!==S.cfg.style){S.cfg=n.cfg;renderFace();renderMoods();renderStyles();fillForm()}renderConn();online(true)}catch(e){online(false)}}
-tick();setInterval(tick,10000);load();setInterval(poll,4000);
+tick();setInterval(tick,10000);
+setInterval(async()=>{if(!$('#t-wyglad').classList.contains('on'))return;try{const r=await fetch('/api/touch');const t=await r.json();$('#tDot').className='dot '+(t.on?(t.touch?'ok':''):'');$('#tVal').textContent=t.on?`${t.raw} / próg ${t.thr}`:'wyłączony'}catch(e){}},500);load();setInterval(poll,4000);
 </script></body></html>
 )HTML";
 

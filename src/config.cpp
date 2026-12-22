@@ -89,6 +89,11 @@ void settingsLoad() {
   settings.blush       = prefs.getBool("blush",   settings.blush);
   settings.quirks      = prefs.getUChar("quirk",  settings.quirks);
   settings.xmas        = prefs.getBool("xmas",    settings.xmas);
+  settings.nightOn   = prefs.getBool("nOn",   settings.nightOn);
+  settings.nightFrom = prefs.getUChar("nFrom", settings.nightFrom);
+  settings.nightTo   = prefs.getUChar("nTo",   settings.nightTo);
+  settings.touchOn   = prefs.getBool("tOn",   settings.touchOn);
+  settings.touchSens = prefs.getUChar("tSens", settings.touchSens);
   for (int i = 0; i < STYLE_COUNT; i++) {
     char k[8]; snprintf(k, sizeof(k), "sIris%d", i);
     settings.styleIris[i] = prefs.getUInt(k, settings.styleIris[i]);
@@ -127,6 +132,11 @@ void settingsSave() {
   prefs.putBool("blush",  settings.blush);
   prefs.putUChar("quirk", settings.quirks);
   prefs.putBool("xmas",   settings.xmas);
+  prefs.putBool("nOn",   settings.nightOn);
+  prefs.putUChar("nFrom", settings.nightFrom);
+  prefs.putUChar("nTo",   settings.nightTo);
+  prefs.putBool("tOn",   settings.touchOn);
+  prefs.putUChar("tSens", settings.touchSens);
   settings.styleIris[settings.eyeStyle] = settings.irisColor;
   for (int i = 0; i < STYLE_COUNT; i++) {
     char k[8]; snprintf(k, sizeof(k), "sIris%d", i);

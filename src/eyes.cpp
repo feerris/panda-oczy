@@ -79,6 +79,14 @@ static bool     blinking = false;
 static bool     doubleBlink = false;
 static uint32_t blinkDur = 180;
 
+// tryb nocny
+static volatile bool     nightNow = false;
+static volatile bool     wakeReq = false;
+static volatile uint32_t wakeReqMs = 0;
+static volatile bool     asleepPub = false;
+static uint32_t wakeUntil = 0, sleepSince = 0;
+static bool     blackDrawn = false;
+
 // ---------- pomocnicze ----------
 static inline uint16_t c565(uint32_t rgb) {
   return tft.color565((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
@@ -104,17 +112,22 @@ static float frand(float a, float b) { return a + (b - a) * (random(0, 10001) / 
 
 // ---------- API ----------
 void eyesSetBaseMood(Mood m) { if (m < MOOD_COUNT) { pendingBase = m; baseMoodPub = m; } }
+void eyesSetNight(bool n) { nightNow = n; }
+void eyesWake(uint32_t ms) { wakeReqMs = ms; wakeReq = true; }
+bool eyesAsleep() { return asleepPub; }
 void eyesShowMood(Mood m, uint32_t ms) {
   if (m >= MOOD_COUNT) return;
+  eyesWake(ms + 2000);
   pendingTempMs = ms;
   pendingTemp = m;
 }
-void eyesBlink() { pendingBlink = true; }
-void eyesWink() { pendingWink = true; }
+void eyesBlink() { pendingBlink = true; eyesWake(15000); }
+void eyesWink() { pendingWink = true; eyesWake(15000); }
 void eyesSetProgress(int pct) { pendingProgress = pct < 0 ? -1 : (pct > 100 ? 100 : pct); }
 
 void eyesShowIcon(int icon, uint32_t ms) {
   if (icon < 0 || icon >= ICON_COUNT) return;
+  eyesWake(ms + 2000);
   pendingIconMs = ms;
   pendingIcon = icon;
 }
@@ -916,6 +929,35 @@ void eyesLoop() {
   if (tempActive && (int32_t)(now - tempUntil) >= 0) tempActive = false;
 
   Mood m = tempActive ? tempMood : baseMood;
+
+  // tryb nocny: kilka sekund zasypiania, potem czarne ekrany; dotyk lub komenda budzi na chwilę
+  if (wakeReq) {
+    wakeReq = false;
+    uint32_t u = now + wakeReqMs;
+    if ((int32_t)(u - wakeUntil) > 0) wakeUntil = u;
+  }
+  bool awake = (int32_t)(wakeUntil - now) > 0;
+  if (nightNow && !awake) {
+    if (!sleepSince) sleepSince = now;
+    if (now - sleepSince > 8000) {
+      if (!blackDrawn) {
+        selectEye(2);
+        tft.fillScreen(TFT_BLACK);
+        deselect();
+        blackDrawn = true;
+        asleepPub = true;
+      }
+      curIcon = -1;
+      delay(40);
+      return;
+    }
+    m = MOOD_SLEEP;
+  } else {
+    if (blackDrawn) firstFrame = true;   // po przebudzeniu oczy powoli się otwierają
+    sleepSince = 0;
+    blackDrawn = false;
+    asleepPub = false;
+  }
   if (m != lastShown) {
     lastShown = m;
     moodStart = now;

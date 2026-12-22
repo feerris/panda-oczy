@@ -61,6 +61,9 @@ static void scheduleRestart(uint32_t ms) {
 }
 
 void netNotifyMood() { moodDirty = true; }
+static volatile int touchEvt = 0;          // 1 = krótkie, 2 = długie
+static volatile bool nightDirty = true;
+void netNotifyTouch(bool longPress) { touchEvt = longPress ? 2 : 1; }
 
 void netResetWifi() {
   WiFi.disconnect(true, true);
@@ -227,6 +230,37 @@ static void publishDiscovery() {
     mqtt.publish((String("homeassistant/switch/") + deviceId + "/swieta/config").c_str(),
                  (const uint8_t*)buf, n, true);
   }
+  {  // switch: tryb nocny
+    JsonDocument d;
+    d["name"] = "Tryb nocny";
+    d["uniq_id"] = deviceId + "_noc";
+    d["obj_id"] = String(settings.baseTopic) + "_tryb_nocny";
+    d["cmd_t"] = topic("noc/set");
+    d["stat_t"] = topic("noc/state");
+    d["pl_on"] = "ON";
+    d["pl_off"] = "OFF";
+    d["avty_t"] = avty;
+    d["icon"] = "mdi:weather-night";
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/switch/") + deviceId + "/noc/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
+  {  // event: głaskanie
+    JsonDocument d;
+    d["name"] = "Głaskanie";
+    d["uniq_id"] = deviceId + "_dotyk";
+    d["obj_id"] = String(settings.baseTopic) + "_glaskanie";
+    d["stat_t"] = topic("dotyk");
+    d["evt_typ"][0] = "krotkie";
+    d["evt_typ"][1] = "dlugie";
+    d["avty_t"] = avty;
+    d["icon"] = "mdi:hand-heart";
+    d["dev"] = dev;
+    size_t n = serializeJson(d, buf, sizeof(buf));
+    mqtt.publish((String("homeassistant/event/") + deviceId + "/dotyk/config").c_str(),
+                 (const uint8_t*)buf, n, true);
+  }
   {  // button: puść oczko
     JsonDocument d;
     d["name"] = "Puść oczko";
@@ -295,6 +329,10 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
     bool on = msg.equalsIgnoreCase("ON") || msg == "1" || msg.equalsIgnoreCase("true");
     if (on != settings.xmas) { settings.xmas = on; settingsSave(); }
     xmasDirty = true;
+  } else if (tp == topic("noc/set")) {
+    bool on = msg.equalsIgnoreCase("ON") || msg == "1" || msg.equalsIgnoreCase("true");
+    if (on != settings.nightOn) { settings.nightOn = on; settingsSave(); }
+    nightDirty = true;
   } else if (tp == topic("postep")) {
     // 0..100 albo "koniec"
     if (msg.length() && isdigit((unsigned char)msg[0])) eyesSetProgress(msg.toInt());
@@ -361,6 +399,8 @@ static void mqttLoop() {
     mqtt.subscribe(topic("ikona").c_str());
     mqtt.subscribe(topic("swieta/set").c_str());
     mqtt.subscribe(topic("postep").c_str());
+    mqtt.subscribe(topic("noc/set").c_str());
+    nightDirty = true;
     xmasDirty = true;
     mqtt.subscribe(topic("update/install").c_str());
     updateDirty = true;
@@ -385,6 +425,15 @@ static void mqttLoop() {
   if (xmasDirty) {
     xmasDirty = false;
     mqtt.publish(topic("swieta/state").c_str(), settings.xmas ? "ON" : "OFF", true);
+  }
+  if (nightDirty) {
+    nightDirty = false;
+    mqtt.publish(topic("noc/state").c_str(), settings.nightOn ? "ON" : "OFF", true);
+  }
+  if (touchEvt) {
+    const char* ev = touchEvt == 2 ? "{\"event_type\":\"dlugie\"}" : "{\"event_type\":\"krotkie\"}";
+    touchEvt = 0;
+    mqtt.publish(topic("dotyk").c_str(), ev, false);
   }
   if (updateDirty) {
     updateDirty = false;
@@ -439,6 +488,12 @@ static void sendState() {
   c["blush"] = settings.blush;
   c["quirks"] = settings.quirks;
   c["xmas"] = settings.xmas;
+  c["nightOn"] = settings.nightOn;
+  c["nightFrom"] = settings.nightFrom;
+  c["nightTo"] = settings.nightTo;
+  c["touchOn"] = settings.touchOn;
+  c["touchSens"] = settings.touchSens;
+  d["noc"] = eyesAsleep();
 
   for (int i = 0; i < ICON_COUNT; i++) {
     d["ikony"][i]["id"] = ICON_IDS[i];
@@ -498,6 +553,11 @@ static void handleConfig() {
   if (d["blush"].is<bool>())     settings.blush = d["blush"];
   if (d["quirks"].is<int>())     settings.quirks = clampU8(d["quirks"], 0, 100);
   if (d["xmas"].is<bool>())      { settings.xmas = d["xmas"]; xmasDirty = true; }
+  if (d["nightOn"].is<bool>())   { settings.nightOn = d["nightOn"]; nightDirty = true; }
+  if (d["nightFrom"].is<int>())  settings.nightFrom = clampU8(d["nightFrom"], 0, 23);
+  if (d["nightTo"].is<int>())    settings.nightTo = clampU8(d["nightTo"], 0, 23);
+  if (d["touchOn"].is<bool>())   settings.touchOn = d["touchOn"];
+  if (d["touchSens"].is<int>())  settings.touchSens = clampU8(d["touchSens"], 0, 100);
   bool rot = false;
   if (d["rotLeft"].is<int>())  { settings.rotLeft = clampU8(d["rotLeft"], 0, 3); rot = true; }
   if (d["rotRight"].is<int>()) { settings.rotRight = clampU8(d["rotRight"], 0, 3); rot = true; }
@@ -541,6 +601,7 @@ static void handleMood() {
   int m = moodFromId(server.arg("m").c_str());
   if (m < 0) { server.send(400, "text/plain", "Nieznana mina"); return; }
   float s = server.hasArg("s") ? server.arg("s").toFloat() : 0;
+  eyesWake(30000);
   if (s > 0) eyesShowMood((Mood)m, (uint32_t)(s * 1000));
   else { eyesSetBaseMood((Mood)m); moodDirty = true; }
   server.send(200, "application/json", "{\"ok\":true}");
@@ -570,8 +631,18 @@ static void setupRoutes() {
     float x, y, secs;
     if (!parseLook(server.arg("k"), x, y, secs)) { server.send(400, "text/plain", "Zly kierunek"); return; }
     if (server.hasArg("s")) secs = server.arg("s").toFloat();
+    eyesWake(15000);
     eyesLookAt(x, y, (uint32_t)(max(secs, 0.3f) * 1000));
     server.send(200, "application/json", "{\"ok\":true}");
+  });
+  server.on("/api/touch", HTTP_GET, []() {
+    if (!checkAuth()) return;
+    char b[96];
+    snprintf(b, sizeof(b), "{\"on\":%s,\"raw\":%u,\"base\":%u,\"thr\":%u,\"touch\":%s}",
+             settings.touchOn ? "true" : "false", (unsigned)touchRaw, (unsigned)touchBase, (unsigned)touchThr,
+             touchActive ? "true" : "false");
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", b);
   });
   server.on("/api/icon", HTTP_POST, []() {
     if (!checkAuth()) return;
@@ -722,6 +793,7 @@ void netBegin() {
 
   if (ok) {
     Serial.printf("[wifi] polaczono, IP %s\n", WiFi.localIP().toString().c_str());
+    configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");   // czas dla trybu nocnego
     MDNS.begin(settings.hostname);
     MDNS.addService("http", "tcp", 80);
 
