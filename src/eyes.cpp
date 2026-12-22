@@ -52,6 +52,7 @@ static uint32_t iconStart = 0, iconUntil = 0;
 static volatile int      pendingProgress = -2;   // -2 = brak zmiany
 static int      progressPct = -1;
 static uint32_t progressUntil = 0;
+static uint32_t nextPrintIcon = 0;   // podczas druku co 5 min ikona drukarki z procentem
 
 // tryb świąteczny: śnieg i co jakiś czas ikona
 struct Flake { float x, y, v; uint8_t r; };
@@ -562,10 +563,11 @@ static void drawIcon(int icon, float tm, bool right) {
       spr.fillRoundRect(46, y0, 148, 150, 12, frame);                    // obudowa
       spr.fillRoundRect(56, y0 + 10, 128, 124, 6, dark);                 // wnętrze
       spr.fillRect(46, y0 + 140, 148, 10, frame);                        // podstawa
-      // cykl: 4 s druku, potem 1.5 s gotowe
+      // z danymi z drukarki: prawdziwy postęp; bez danych: cykl 4 s druku i 1,5 s gotowe
+      bool realProg = progressPct >= 0;
       float cyc = fmodf(tm, 5.5f);
-      bool done = cyc > 4.0f;
-      float prog = done ? 1.0f : cyc / 4.0f;
+      bool done = realProg ? progressPct >= 100 : cyc > 4.0f;
+      float prog = realProg ? progressPct / 100.0f : (done ? 1.0f : cyc / 4.0f);
       int layers = 1 + (int)(prog * 9);
       int plateY = y0 + 118;
       spr.fillRect(64, plateY, 112, 6, c565(0xAAB2BD));                  // stół
@@ -587,6 +589,12 @@ static void drawIcon(int icon, float tm, bool right) {
         thick(CX - 3, y0 + 59, CX + 12, y0 + 41, 5, white);
       } else {
         spr.fillCircle(180, y0 + 145, 3, c565(mixRGB(0x2ECC71, 0x000000, 1 - pulse)));
+      }
+      if (realProg) {   // procent pod drukarką
+        char b[8]; snprintf(b, sizeof(b), "%d%%", progressPct);
+        spr.setTextDatum(MC_DATUM);
+        spr.setTextColor(white);
+        spr.drawString(b, CX, 216, 4);
       }
       break;
     }
@@ -1144,6 +1152,17 @@ void eyesLoop() {
     progressUntil = now + 15UL * 60UL * 1000UL;   // bez nowych danych przez 15 min pierścień znika
   }
   if (progressPct >= 0 && (int32_t)(now - progressUntil) >= 0) progressPct = -1;
+  if (progressPct >= 0 && progressPct < 100) {
+    if (nextPrintIcon == 0) nextPrintIcon = now + 20000;          // pierwszy raz 20 s po starcie druku
+    else if (curIcon < 0 && (int32_t)(now - nextPrintIcon) >= 0) {
+      curIcon = ICON_PRINTER;
+      iconStart = now;
+      iconUntil = now + 8000;
+      nextPrintIcon = now + 5UL * 60UL * 1000UL;
+    }
+  } else {
+    nextPrintIcon = 0;
+  }
 
   if (settings.xmas && curIcon < 0 && m == MOOD_NORMAL) {
     if (nextXmasIcon == 0) nextXmasIcon = now + 60000;
