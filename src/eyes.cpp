@@ -583,6 +583,27 @@ static void drawIcon(int icon, float tm, bool right) {
       spr.drawWideLine(px2 - 6, py2, px2 + 6, py2, 4, c565(0x2B2B2B));
       break;
     }
+    case ICON_FINISHER: {
+      // własna odznaka triathlonowa: czerwony krąg, 140.6 i FINISHER
+      float k = 0.96f + 0.04f * sinf(tm * 3);
+      uint16_t red = c565(0xD9213A), white = TFT_WHITE;
+      spr.fillCircle(CX, CY + by, 96 * k, red);
+      spr.drawCircle(CX, CY + by, 86 * k, white);
+      spr.drawCircle(CX, CY + by, 85 * k, white);
+      spr.setTextDatum(MC_DATUM);
+      spr.setTextColor(white);
+      spr.setTextSize(2);
+      spr.drawString("140.6", CX, CY - 8 + by, 4);
+      spr.setTextSize(1);
+      spr.drawString("FINISHER", CX, CY + 38 + by, 2);
+      // trzy dyscypliny: fala, koło, krok
+      spr.drawWideLine(CX - 52, CY + 60 + by, CX - 40, CY + 54 + by, 3, white);
+      spr.drawWideLine(CX - 40, CY + 54 + by, CX - 28, CY + 60 + by, 3, white);
+      spr.drawCircle(CX, CY + 58 + by, 7, white);
+      spr.drawCircle(CX, CY + 58 + by, 6, white);
+      spr.fillEllipse(CX + 40, CY + 58 + by, 10, 5, white);
+      break;
+    }
     case ICON_OK:
     default: {
       float k = 0.92f + 0.08f * pulse;
