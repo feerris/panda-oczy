@@ -309,7 +309,7 @@ $$('#dur button').forEach(b=>b.onclick=()=>{$$('#dur button').forEach(x=>x.class
 $$('#idur button').forEach(b=>b.onclick=()=>{$$('#idur button').forEach(x=>x.classList.remove('on'));b.classList.add('on');idur=+b.dataset.s});
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$$('.tab').forEach(t=>t.classList.remove('on'));$('#t-'+b.dataset.t).classList.add('on');setDirty(dirty)});
 async function load(){try{const r=await fetch('/api/state');S=await r.json();setDirty(false);fillForm();renderFace();renderMoods();renderStyles();renderIcons();renderConn();online(true)}catch(e){online(false);$('#now').textContent='Panda nie odpowiada. Sprawdź, czy jest włączona.'}}
-async function poll(){if(!S)return;try{const r=await fetch('/api/state');const n=await r.json();S.net=n.net;S.update=n.update;S.fw=n.fw;S.noc=n.noc;S.fps=n.fps;
+async function poll(){if(!S)return;try{const r=await fetch('/api/state?lite=1');const n=await r.json();S.net=n.net;S.update=n.update;S.fw=n.fw;S.noc=n.noc;S.fps=n.fps;
 if(n.mina!==S.mina||n.widoczna!==S.widoczna){S.mina=n.mina;S.widoczna=n.widoczna;renderMoods();renderFace()}
 if(!dirty&&n.cfg.style!==S.cfg.style){S.cfg=n.cfg;renderFace();renderMoods();renderStyles();fillForm()}renderConn();online(true)}catch(e){online(false)}}
 tick();setInterval(tick,10000);

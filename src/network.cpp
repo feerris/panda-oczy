@@ -7,7 +7,6 @@
 #include <WiFiManager.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
-#include <ArduinoOTA.h>
 #include <Update.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
@@ -161,6 +160,17 @@ static void installUpdate() {
 
 // ---------------------------------------------------------------- MQTT
 
+// wspólna część każdej encji HA: dostępność, urządzenie, publikacja na homeassistant/<typ>/<id>/<klucz>/config
+static JsonDocument* discoDev = nullptr;
+static void publishConfig(JsonDocument& d, const char* component, const char* key) {
+  static char buf[1024];
+  d["avty_t"] = topic("status");
+  d["dev"] = *discoDev;
+  size_t n = serializeJson(d, buf, sizeof(buf));
+  String t = String("homeassistant/") + component + "/" + deviceId + "/" + key + "/config";
+  mqtt.publish(t.c_str(), (const uint8_t*)buf, n, true);
+}
+
 static void publishDiscovery() {
   JsonDocument dev;
   dev["ids"][0] = deviceId;
@@ -170,8 +180,7 @@ static void publishDiscovery() {
   dev["sw"] = FW_VERSION;
   dev["cu"] = String("http://") + WiFi.localIP().toString();
 
-  String avty = topic("status");
-  char buf[1024];
+  discoDev = &dev;
 
   {  // select: mina
     JsonDocument d;
@@ -180,13 +189,9 @@ static void publishDiscovery() {
     d["obj_id"] = String(settings.baseTopic) + "_mina";
     d["cmd_t"] = topic("mina/set");
     d["stat_t"] = topic("mina/state");
-    d["avty_t"] = avty;
     d["icon"] = "mdi:eye";
     for (int i = 0; i < MOOD_COUNT; i++) d["options"][i] = MOOD_IDS[i];
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/select/") + deviceId + "/mina/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "select", "mina");
   }
   {  // select: styl oczu
     JsonDocument d;
@@ -195,13 +200,9 @@ static void publishDiscovery() {
     d["obj_id"] = String(settings.baseTopic) + "_styl";
     d["cmd_t"] = topic("styl/set");
     d["stat_t"] = topic("styl/state");
-    d["avty_t"] = avty;
     d["icon"] = "mdi:palette";
     for (int i = 0; i < STYLE_COUNT; i++) d["options"][i] = STYLE_IDS[i];
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/select/") + deviceId + "/styl/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "select", "styl");
   }
   {  // button: mrugnij
     JsonDocument d;
@@ -209,12 +210,8 @@ static void publishDiscovery() {
     d["uniq_id"] = deviceId + "_mrugnij";
     d["obj_id"] = String(settings.baseTopic) + "_mrugnij";
     d["cmd_t"] = topic("mrugnij");
-    d["avty_t"] = avty;
     d["icon"] = "mdi:eye-refresh";
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/button/") + deviceId + "/mrugnij/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "button", "mrugnij");
   }
   {  // switch: tryb świąteczny
     JsonDocument d;
@@ -225,12 +222,8 @@ static void publishDiscovery() {
     d["stat_t"] = topic("swieta/state");
     d["pl_on"] = "ON";
     d["pl_off"] = "OFF";
-    d["avty_t"] = avty;
     d["icon"] = "mdi:pine-tree";
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/switch/") + deviceId + "/swieta/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "switch", "swieta");
   }
   {  // switch: tryb nocny
     JsonDocument d;
@@ -241,12 +234,8 @@ static void publishDiscovery() {
     d["stat_t"] = topic("noc/state");
     d["pl_on"] = "ON";
     d["pl_off"] = "OFF";
-    d["avty_t"] = avty;
     d["icon"] = "mdi:weather-night";
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/switch/") + deviceId + "/noc/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "switch", "noc");
   }
   {  // event: głaskanie
     JsonDocument d;
@@ -256,12 +245,8 @@ static void publishDiscovery() {
     d["stat_t"] = topic("dotyk");
     d["evt_typ"][0] = "krotkie";
     d["evt_typ"][1] = "dlugie";
-    d["avty_t"] = avty;
     d["icon"] = "mdi:hand-heart";
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/event/") + deviceId + "/dotyk/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "event", "dotyk");
   }
   {  // button: puść oczko
     JsonDocument d;
@@ -269,12 +254,8 @@ static void publishDiscovery() {
     d["uniq_id"] = deviceId + "_oczko";
     d["obj_id"] = String(settings.baseTopic) + "_oczko";
     d["cmd_t"] = topic("oczko");
-    d["avty_t"] = avty;
     d["icon"] = "mdi:emoticon-wink-outline";
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/button/") + deviceId + "/oczko/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "button", "oczko");
   }
   {  // update: firmware
     JsonDocument d;
@@ -284,14 +265,10 @@ static void publishDiscovery() {
     d["stat_t"] = topic("update/state");
     d["cmd_t"] = topic("update/install");
     d["pl_inst"] = "install";
-    d["avty_t"] = avty;
     d["dev_cla"] = "firmware";
     d["title"] = "Panda firmware";
     d["rel_url"] = "https://github.com/feerris/panda-oczy";
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/update/") + deviceId + "/firmware/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "update", "firmware");
   }
   {  // sensor: aktualnie widoczna mina (z chwilowymi)
     JsonDocument d;
@@ -299,12 +276,8 @@ static void publishDiscovery() {
     d["uniq_id"] = deviceId + "_widoczna";
     d["obj_id"] = String(settings.baseTopic) + "_widoczna_mina";
     d["stat_t"] = topic("widoczna");
-    d["avty_t"] = avty;
     d["icon"] = "mdi:emoticon-outline";
-    d["dev"] = dev;
-    size_t n = serializeJson(d, buf, sizeof(buf));
-    mqtt.publish((String("homeassistant/sensor/") + deviceId + "/widoczna/config").c_str(),
-                 (const uint8_t*)buf, n, true);
+    publishConfig(d, "sensor", "widoczna");
   }
 }
 
@@ -414,24 +387,14 @@ static void mqttLoop() {
       return;
     }
     Serial.println("[mqtt] polaczono");
-    mqtt.subscribe(topic("mina/set").c_str());
-    mqtt.subscribe(topic("mrugnij").c_str());
-    mqtt.subscribe(topic("styl/set").c_str());
-    mqtt.subscribe(topic("oczko").c_str());
-    mqtt.subscribe(topic("spojrz").c_str());
-    mqtt.subscribe(topic("ikona").c_str());
-    mqtt.subscribe(topic("swieta/set").c_str());
-    mqtt.subscribe(topic("postep").c_str());
-    mqtt.subscribe(topic("noc/set").c_str());
-    mqtt.subscribe(topic("moc").c_str());
-    mqtt.subscribe(topic("druk").c_str());
-    mqtt.subscribe(topic("odliczanie").c_str());
+    static const char* const SUBS[] = {
+      "mina/set", "mrugnij", "styl/set", "oczko", "spojrz", "ikona", "swieta/set", "postep", "noc/set", "moc", "druk", "odliczanie", "update/install", "zdarzenie"
+    };
+    for (const char* t : SUBS) mqtt.subscribe(topic(t).c_str());
     nightDirty = true;
     xmasDirty = true;
-    mqtt.subscribe(topic("update/install").c_str());
     updateDirty = true;
     styleDirty = true;
-    mqtt.subscribe(topic("zdarzenie").c_str());
     publishDiscovery();
     // "online" dopiero po subskrypcjach, żeby komendy wysłane przez HA na powitanie nie przepadły
     mqtt.publish(will.c_str(), "online", true);
@@ -488,11 +451,12 @@ static void sendState() {
   d["fw"] = FW_VERSION;
   d["mina"] = MOOD_IDS[eyesBaseMood()];
   d["widoczna"] = MOOD_IDS[eyesCurrentMood()];
-  for (int i = 0; i < MOOD_COUNT; i++) {
+  bool lite = server.hasArg("lite");          // odświeżanie co kilka sekund: bez stałych list
+  for (int i = 0; !lite && i < MOOD_COUNT; i++) {
     d["miny"][i]["id"] = MOOD_IDS[i];
     d["miny"][i]["nazwa"] = MOOD_NAMES[i];
   }
-  for (int i = 0; i < STYLE_COUNT; i++) {
+  for (int i = 0; !lite && i < STYLE_COUNT; i++) {
     d["style"][i]["id"] = STYLE_IDS[i];
     d["style"][i]["nazwa"] = STYLE_NAMES[i];
   }
@@ -524,7 +488,7 @@ static void sendState() {
   c["touchSens"] = settings.touchSens;
   d["noc"] = eyesAsleep();
 
-  for (int i = 0; i < ICON_COUNT; i++) {
+  for (int i = 0; !lite && i < ICON_COUNT; i++) {
     d["ikony"][i]["id"] = ICON_IDS[i];
     d["ikony"][i]["nazwa"] = ICON_NAMES[i];
   }
@@ -755,7 +719,6 @@ static void setupRoutes() {
 static void netTask(void*) {
   for (;;) {
     server.handleClient();
-    ArduinoOTA.handle();
     mqttLoop();
     if (updateCheckReq || (int32_t)(millis() - nextUpdateCheck) >= 0) {
       updateCheckReq = false;
@@ -843,9 +806,6 @@ void netBegin() {
     MDNS.begin(settings.hostname);
     MDNS.addService("http", "tcp", 80);
 
-    ArduinoOTA.setHostname(settings.hostname);
-    if (settings.panelPass[0]) ArduinoOTA.setPassword(settings.panelPass);
-    ArduinoOTA.begin();
 
     setupRoutes();
     server.begin();
