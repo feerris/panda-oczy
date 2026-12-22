@@ -126,7 +126,7 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 <div class="card stat"><div class="ring"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle id="rW" cx="23" cy="23" r="19" fill="none" stroke="#5AA9FF" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 120"/></svg><em id="rWt">–</em></div><div><b id="sWq">Wi-Fi</b><small id="sW">– dBm</small></div></div>
 <div class="card stat"><div class="ic" id="icHA"><i class="dot" id="dHA"></i></div><div><b id="sHA">HA</b><small>Home Assistant</small></div></div>
 <div class="card stat"><div class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#9DA6C7" stroke-width="1.8"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></svg></div><div><b id="sUp">–</b><small>działa od</small></div></div>
-<div class="card stat"><div class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#9DA6C7" stroke-width="1.8"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 1.5v2.5M12 1.5v2.5M8 16v2.5M12 16v2.5M1.5 8H4M1.5 12H4M16 8h2.5M16 12h2.5"/></svg></div><div><b id="sFw">–</b><small>firmware</small></div></div>
+<div class="card stat"><div class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#9DA6C7" stroke-width="1.8"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 1.5v2.5M12 1.5v2.5M8 16v2.5M12 16v2.5M1.5 8H4M1.5 12H4M16 8h2.5M16 12h2.5"/></svg></div><div><b id="sFw">–</b><small id="sFps">firmware</small></div></div>
 </div>
 </aside>
 <main>
@@ -217,6 +217,8 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 <div class="row"><span class="k">Sygnał Wi-Fi</span><span class="v" id="i-rssi"></span></div>
 <div class="row"><span class="k">Działa od</span><span class="v" id="i-up"></span></div>
 </div>
+<div class="card group" style="margin-top:10px"><div class="row"><label for="s-au">Aktualizuj automatycznie w nocy</label><input type="checkbox" class="sw" id="s-au" data-k="autoUpdate"></div></div>
+<p class="note">Nowa wersja instaluje się sama około 3:00. Ustawienia zostają.</p>
 <p class="note" id="updState"></p>
 <div class="acts" style="margin-top:10px"><button class="btn" onclick="checkUpd()">Sprawdź aktualizacje</button><button class="btn" onclick="location.href='/update'">Wgraj plik</button>
 <button class="btn" onclick="ask('Zrestartować pandę?')&&post('/api/restart')">Uruchom ponownie</button><button class="btn danger" onclick="ask('Skasować Wi-Fi? Panda otworzy sieć Panda-Setup.')&&post('/api/wifi-reset')">Zmień Wi-Fi</button></div>
@@ -270,7 +272,7 @@ function renderConn(){const n=S.net;$('#pN').hidden=!S.noc;const w=n.rssi>-60?'m
 $('#dW').className='dot '+(n.rssi>-75?'ok':'bad');$('#tW').textContent='Wi-Fi '+w;
 $('#dM').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#tM').textContent=n.mqttConnected?'Home Assistant':(n.mqttHost?'Brak połączenia z HA':'HA nieskonfigurowany');
 $('#dHA').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#sHA').textContent=n.mqttConnected?'Połączony':(n.mqttHost?'Brak':'Wyłączony');
-const pc=Math.max(0,Math.min(100,2*(n.rssi+100)));$('#rW').setAttribute('stroke-dasharray',(pc*1.19).toFixed(1)+' 120');$('#rW').setAttribute('stroke',pc>50?'#3DDC84':pc>30?'#FFC857':'#FF6B6B');$('#rWt').textContent=pc+'%';$('#sWq').textContent=pc>70?'Mocne':pc>40?'Dobre':'Słabe';$('#sW').textContent=n.rssi+' dBm';$('#sFw').textContent=S.fw;
+const pc=Math.max(0,Math.min(100,2*(n.rssi+100)));$('#rW').setAttribute('stroke-dasharray',(pc*1.19).toFixed(1)+' 120');$('#rW').setAttribute('stroke',pc>50?'#3DDC84':pc>30?'#FFC857':'#FF6B6B');$('#rWt').textContent=pc+'%';$('#sWq').textContent=pc>70?'Mocne':pc>40?'Dobre':'Słabe';$('#sW').textContent=n.rssi+' dBm';$('#sFw').textContent=S.fw;$('#sFps').textContent=S.fps?`firmware · ${S.fps} FPS`:'firmware';
 $('#i-fw').textContent=S.fw;$('#i-ip').textContent=n.ip;$('#i-rssi').textContent=n.rssi+' dBm';
 const u=n.uptime,d=Math.floor(u/86400),h=Math.floor(u%86400/3600),mi=Math.floor(u%3600/60);$('#i-up').textContent=(d?d+' d ':'')+(h?h+' h ':'')+mi+' min';$('#sUp').textContent=d?d+' d '+h+' h':h?h+' h '+mi+' min':mi+' min';
 const up=S.update||{};const b=$('#upd');if(up.available&&up.status!=='pobieranie'){b.hidden=false;$('#updTxt').textContent=`Dostępna wersja ${up.latest}`}else b.hidden=true;
@@ -292,6 +294,7 @@ function showV(el){const v=el.parentNode.querySelector('.v');if(v&&el.type==='ra
 function val(el){if(el.type==='checkbox')return el.checked;if(el.type==='range'||el.dataset.n||el.dataset.k.startsWith('rot'))return parseInt(el.value);return el.value}
 function setDirty(d){dirty=d;$('#savebar').classList.toggle('show',d&&$('#t-wyglad').classList.contains('on'))}
 $$('[data-k]').forEach(el=>el.addEventListener('input',()=>{showV(el);const k=el.dataset.k,v=val(el);S.cfg[k]=v;renderFace();if(['iris','pupil','bg','heart','star','irisSize','pupilSize','blush'].includes(k)){renderMoods();renderStyles()}
+if(k==='autoUpdate'){post('/api/config',{autoUpdate:v,save:true});toast(v?'Automatyczne aktualizacje włączone':'Automatyczne aktualizacje wyłączone');return}
 setDirty(true);clearTimeout(tmr);tmr=setTimeout(()=>post('/api/config',{[k]:v}),120)}));
 async function save(){const b={save:true};$$('[data-k]').forEach(el=>b[el.dataset.k]=val(el));await post('/api/config',b);setDirty(false);toast('Zapisano')}
 async function saveNet(){const b={save:true,mqttHost:$('#n-h').value.trim(),mqttPort:parseInt($('#n-p').value)||1883,mqttUser:$('#n-u').value,baseTopic:$('#n-t').value.trim()||'panda',hostname:$('#n-n').value.trim()||'panda'};
@@ -304,7 +307,7 @@ $$('#dur button').forEach(b=>b.onclick=()=>{$$('#dur button').forEach(x=>x.class
 $$('#idur button').forEach(b=>b.onclick=()=>{$$('#idur button').forEach(x=>x.classList.remove('on'));b.classList.add('on');idur=+b.dataset.s});
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$$('.tab').forEach(t=>t.classList.remove('on'));$('#t-'+b.dataset.t).classList.add('on');setDirty(dirty)});
 async function load(){try{const r=await fetch('/api/state');S=await r.json();setDirty(false);fillForm();renderFace();renderMoods();renderStyles();renderIcons();renderConn();online(true)}catch(e){online(false);$('#now').textContent='Panda nie odpowiada. Sprawdź, czy jest włączona.'}}
-async function poll(){if(!S)return;try{const r=await fetch('/api/state');const n=await r.json();S.net=n.net;S.update=n.update;S.fw=n.fw;S.noc=n.noc;
+async function poll(){if(!S)return;try{const r=await fetch('/api/state');const n=await r.json();S.net=n.net;S.update=n.update;S.fw=n.fw;S.noc=n.noc;S.fps=n.fps;
 if(n.mina!==S.mina||n.widoczna!==S.widoczna){S.mina=n.mina;S.widoczna=n.widoczna;renderMoods();renderFace()}
 if(!dirty&&n.cfg.style!==S.cfg.style){S.cfg=n.cfg;renderFace();renderMoods();renderStyles();fillForm()}renderConn();online(true)}catch(e){online(false)}}
 tick();setInterval(tick,10000);

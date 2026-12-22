@@ -93,6 +93,7 @@ void settingsLoad() {
   settings.nightFrom = prefs.getUChar("nFrom", settings.nightFrom);
   settings.nightTo   = prefs.getUChar("nTo",   settings.nightTo);
   settings.touchOn   = prefs.getBool("tOn",   settings.touchOn);
+  settings.autoUpdate = prefs.getBool("aUpd", settings.autoUpdate);
   settings.touchSens = prefs.getUChar("tSens", settings.touchSens);
   for (int i = 0; i < STYLE_COUNT; i++) {
     char k[8]; snprintf(k, sizeof(k), "sIris%d", i);
@@ -136,6 +137,7 @@ void settingsSave() {
   prefs.putUChar("nFrom", settings.nightFrom);
   prefs.putUChar("nTo",   settings.nightTo);
   prefs.putBool("tOn",   settings.touchOn);
+  prefs.putBool("aUpd",  settings.autoUpdate);
   prefs.putUChar("tSens", settings.touchSens);
   settings.styleIris[settings.eyeStyle] = settings.irisColor;
   for (int i = 0; i < STYLE_COUNT; i++) {

@@ -15,6 +15,8 @@
 #include <HTTPClient.h>
 #include <HTTPUpdate.h>
 
+#include "ca_roots.h"
+
 #ifndef UPDATE_URL
 #define UPDATE_URL "https://feerris.github.io/panda-oczy/"
 #endif
@@ -116,7 +118,7 @@ static void checkForUpdate() {
   if (WiFi.status() != WL_CONNECTED) return;
   updateStatus = "sprawdzanie";
   WiFiClientSecure client;
-  client.setInsecure();   // połączenie szyfrowane, bez weryfikacji certyfikatu
+  client.setCACert(CA_ROOTS);   // weryfikacja certyfikatu serwera aktualizacji
   HTTPClient http;
   http.setTimeout(8000);
   if (http.begin(client, String(UPDATE_URL) + "manifest.json")) {
@@ -142,7 +144,7 @@ static void installUpdate() {
   updateDirty = true;
   eyesShowMood(MOOD_SLEEP, 600000);
   WiFiClientSecure client;
-  client.setInsecure();
+  client.setCACert(CA_ROOTS);
   httpUpdate.rebootOnUpdate(false);
   httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   t_httpUpdate_return r = httpUpdate.update(client, String(UPDATE_URL) + "firmware.bin");
@@ -498,6 +500,8 @@ static void sendState() {
   c["nightFrom"] = settings.nightFrom;
   c["nightTo"] = settings.nightTo;
   c["touchOn"] = settings.touchOn;
+  c["autoUpdate"] = settings.autoUpdate;
+  d["fps"] = (int)(fpsNow + 0.5f);
   c["touchSens"] = settings.touchSens;
   d["noc"] = eyesAsleep();
 
@@ -562,6 +566,7 @@ static void handleConfig() {
   if (d["nightOn"].is<bool>())   { settings.nightOn = d["nightOn"]; nightDirty = true; }
   if (d["nightFrom"].is<int>())  settings.nightFrom = clampU8(d["nightFrom"], 0, 23);
   if (d["nightTo"].is<int>())    settings.nightTo = clampU8(d["nightTo"], 0, 23);
+  if (d["autoUpdate"].is<bool>()) settings.autoUpdate = d["autoUpdate"];
   if (d["touchOn"].is<bool>())   settings.touchOn = d["touchOn"];
   if (d["touchSens"].is<int>())  settings.touchSens = clampU8(d["touchSens"], 0, 100);
   bool rot = false;
@@ -734,6 +739,19 @@ static void netTask(void*) {
       updateCheckReq = false;
       nextUpdateCheck = millis() + 12UL * 3600UL * 1000UL;   // co 12 h
       checkForUpdate();
+    }
+    {  // automatyczna aktualizacja w nocy: sprawdź o 2:50, zainstaluj o 3:00
+      static int lastDay = -1;
+      struct tm t;
+      if (settings.autoUpdate && getLocalTime(&t, 0)) {
+        if (t.tm_hour == 2 && t.tm_min >= 50 && t.tm_yday != lastDay && (int32_t)(nextUpdateCheck - millis()) > 3600000) {
+          nextUpdateCheck = millis();     // świeże sprawdzenie tuż przed instalacją
+        }
+        if (t.tm_hour == 3 && t.tm_yday != lastDay) {
+          lastDay = t.tm_yday;
+          if (updateAvailable()) updateInstallReq = true;
+        }
+      }
     }
     if (updateInstallReq) {
       updateInstallReq = false;

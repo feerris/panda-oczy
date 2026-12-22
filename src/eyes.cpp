@@ -1083,6 +1083,8 @@ void eyesLoop() {
       if (!blackDrawn) {
         selectEye(2);
         tft.fillScreen(TFT_BLACK);
+        tft.writecommand(0x28);   // DISPOFF – matryca nie wyświetla obrazu
+        tft.writecommand(0x10);   // SLPIN – uśpienie sterownika (podświetlenie bez pinu BLK świeci dalej)
         deselect();
         blackDrawn = true;
         asleepPub = true;
@@ -1093,7 +1095,16 @@ void eyesLoop() {
     }
     m = MOOD_SLEEP;
   } else {
-    if (blackDrawn) firstFrame = true;   // po przebudzeniu oczy powoli się otwierają
+    if (blackDrawn) {
+      selectEye(2);
+      tft.writecommand(0x11);   // SLPOUT
+      deselect();
+      delay(120);               // sterownik potrzebuje 120 ms po wybudzeniu
+      selectEye(2);
+      tft.writecommand(0x29);   // DISPON
+      deselect();
+      firstFrame = true;        // po przebudzeniu oczy powoli się otwierają
+    }
     sleepSince = 0;
     blackDrawn = false;
     asleepPub = false;

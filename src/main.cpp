@@ -14,6 +14,7 @@
 
 volatile uint32_t touchRaw = 0, touchBase = 0, touchThr = 0;
 volatile bool touchActive = false;
+volatile float fpsNow = 0;
 
 static uint32_t btnDown = 0;
 static bool btnLongDone = false;
@@ -117,8 +118,9 @@ void loop() {
   // pomiar FPS w konsoli co 10 s
   static uint32_t frames = 0, t0 = millis();
   frames++;
-  if (millis() - t0 > 10000) {
-    Serial.printf("[oczy] %.1f FPS\n", frames * 1000.0f / (millis() - t0));
+  if (millis() - t0 > 5000) {
+    fpsNow = eyesAsleep() ? 0 : frames * 1000.0f / (millis() - t0);
+    Serial.printf("[oczy] %.1f FPS\n", fpsNow);
     frames = 0;
     t0 = millis();
   }
