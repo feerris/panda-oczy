@@ -354,7 +354,6 @@ static void mqttLoop() {
       return;
     }
     Serial.println("[mqtt] polaczono");
-    mqtt.publish(will.c_str(), "online", true);
     mqtt.subscribe(topic("mina/set").c_str());
     mqtt.subscribe(topic("mrugnij").c_str());
     mqtt.subscribe(topic("styl/set").c_str());
@@ -369,6 +368,8 @@ static void mqttLoop() {
     styleDirty = true;
     mqtt.subscribe(topic("zdarzenie").c_str());
     publishDiscovery();
+    // "online" dopiero po subskrypcjach, żeby komendy wysłane przez HA na powitanie nie przepadły
+    mqtt.publish(will.c_str(), "online", true);
     lastPublishedMood = -1;
     moodDirty = true;
   }
