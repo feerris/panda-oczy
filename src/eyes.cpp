@@ -87,6 +87,10 @@ static volatile bool     asleepPub = false;
 static uint32_t wakeUntil = 0, sleepSince = 0;
 static bool     blackDrawn = false;
 
+// moc z trenażera (styl Licznik)
+static volatile int      powerW = 0, powerFtp = 220;
+static volatile uint32_t powerAt = 0;
+
 // ---------- pomocnicze ----------
 static inline uint16_t c565(uint32_t rgb) {
   return tft.color565((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
@@ -138,6 +142,7 @@ void eyesLookAt(float x, float y, uint32_t ms) {
   pendingLook = true;
 }
 void eyesRequestRotation() { pendingRotation = true; }
+void eyesSetPower(int w, int ftp) { powerW = max(w, 0); if (ftp > 50) powerFtp = ftp; powerAt = millis(); }
 Mood eyesBaseMood() { return (Mood)baseMoodPub; }
 Mood eyesCurrentMood() { return (Mood)curMoodPub; }
 
@@ -312,6 +317,135 @@ static void eyeDragon(float cx, float cy, int R, int P, uint32_t irisRGB, float 
   spr.fillCircle(cx - R * 0.38f, cy - R * 0.45f, max(4, (int)(R * 0.08f)), TFT_WHITE);
 }
 
+
+// Sowa: bursztynowa tęczówka w grubej ciemnej obwódce, duża okrągła źrenica
+static void eyeOwl(float cx, float cy, int R, int P, uint32_t irisRGB) {
+  uint16_t rim = c565(mixRGB(irisRGB, 0x1A0E00, 0.82f));
+  spr.fillCircle(cx, cy, R, rim);
+  spr.fillCircle(cx, cy, R - 10, c565(mixRGB(irisRGB, 0x5A2800, 0.35f)));
+  spr.fillCircle(cx, cy, R - 16, c565(irisRGB));
+  spr.fillCircle(cx, cy, R * 0.62f, c565(mixRGB(irisRGB, 0xFFF0A0, 0.35f)));
+  irisStreaks(cx, cy, R * 0.4f, R - 16, 48, c565(mixRGB(irisRGB, 0x5A2800, 0.3f)), 0);
+  int pp = max(P, (int)(R * 0.42f));
+  spr.fillCircle(cx, cy, pp + 3, c565(mixRGB(irisRGB, 0x000000, 0.6f)));
+  spr.fillCircle(cx, cy, pp, c565(settings.pupilColor));
+  spr.fillCircle(cx - R * 0.32f, cy - R * 0.36f, max(7, (int)(R * 0.17f)), TFT_WHITE);
+  spr.fillCircle(cx - R * 0.12f, cy - R * 0.18f, max(3, (int)(R * 0.06f)), TFT_WHITE);
+}
+
+// prosty skrót dla stałych pozycji gwiazd
+static float hash01(int i) { uint32_t x = i * 2654435761u; x ^= x >> 13; x *= 0x5bd1e995; x ^= x >> 15; return (x & 0xFFFF) / 65535.0f; }
+
+// Galaktyka: mgławica w kolorze tęczówki, wirujące migoczące gwiazdy wokół źrenicy
+static void eyeGalaxy(float cx, float cy, int R, int P, uint32_t irisRGB, float tm) {
+  uint32_t deep = mixRGB(irisRGB, 0x05051A, 0.82f);
+  spr.fillCircle(cx, cy, R, c565(deep));
+  // obłoki mgławicy: kilka miękkich plam krążących powoli
+  const uint32_t tints[3] = {irisRGB, mixRGB(irisRGB, 0xFF4FA3, 0.55f), mixRGB(irisRGB, 0x35D0FF, 0.55f)};
+  for (int i = 0; i < 6; i++) {
+    float a = tm * (0.12f + 0.03f * i) + i * 1.05f;
+    float rr = R * (0.35f + 0.08f * (i % 3));
+    float bx = cx + cosf(a) * rr * 0.8f, by = cy + sinf(a) * rr * 0.8f;
+    int br = R * (0.42f - 0.03f * (i % 3));
+    uint32_t t = tints[i % 3];
+    spr.fillCircle(bx, by, br, c565(mixRGB(t, deep, 0.62f)));
+    spr.fillCircle(bx, by, br * 0.6f, c565(mixRGB(t, deep, 0.4f)));
+  }
+  // ciemna obwódka, żeby oko miało krawędź
+  spr.drawCircle(cx, cy, R, c565(mixRGB(irisRGB, 0x000000, 0.5f)));
+  spr.drawCircle(cx, cy, R - 1, c565(mixRGB(irisRGB, 0x000000, 0.5f)));
+  // gwiazdy
+  for (int i = 0; i < 34; i++) {
+    float a = hash01(i) * 2 * PI + tm * 0.25f * (0.6f + hash01(i + 99));
+    float rr = (P + 6) + hash01(i + 7) * (R - P - 10);
+    float tw = 0.5f + 0.5f * sinf(tm * (1.5f + hash01(i + 3) * 3) + i);
+    uint16_t c = c565(mixRGB(0xFFFFFF, deep, 1.0f - tw));
+    float sx = cx + cosf(a) * rr, sy = cy + sinf(a) * rr;
+    if (hash01(i + 50) > 0.85f) { spr.drawFastHLine(sx - 3, sy, 7, c); spr.drawFastVLine(sx, sy - 3, 7, c); }
+    else spr.fillCircle(sx, sy, hash01(i + 21) > 0.6f ? 2 : 1, c);
+  }
+  // źrenica z poświatą
+  spr.fillCircle(cx, cy, P + 5, c565(mixRGB(irisRGB, 0xFFFFFF, 0.25f)));
+  spr.fillCircle(cx, cy, P + 2, c565(mixRGB(irisRGB, 0x000000, 0.3f)));
+  spr.fillCircle(cx, cy, P, c565(settings.pupilColor));
+  spr.fillCircle(cx - R * 0.34f, cy - R * 0.36f, max(5, (int)(R * 0.11f)), TFT_WHITE);
+}
+
+// Pixel: oko z kwadratowych pikseli jak w grze 8-bit
+static void eyePixel(float cx, float cy, int R, int P, uint32_t irisRGB) {
+  const int S = 12;
+  cx = roundf(cx / S) * S; cy = roundf(cy / S) * S;
+  uint16_t dark = c565(mixRGB(irisRGB, 0x000000, 0.5f)), iris = c565(irisRGB),
+           light = c565(mixRGB(irisRGB, 0xFFFFFF, 0.35f)), pupil = c565(settings.pupilColor);
+  int n = R / S + 1;
+  for (int gy = -n; gy <= n; gy++) {
+    for (int gx = -n; gx <= n; gx++) {
+      float d = sqrtf((gx + 0.5f) * (gx + 0.5f) + (gy + 0.5f) * (gy + 0.5f)) * S;
+      if (d > R) continue;
+      uint16_t c = d > R - S ? dark : (gy > n / 3 && d < R - S ? light : iris);
+      if (d < P) c = pupil;
+      spr.fillRect(cx + gx * S, cy + gy * S, S - 1, S - 1, c);
+    }
+  }
+  int hx = cx - (R / S / 2) * S, hy = cy - (R / S / 2) * S;
+  spr.fillRect(hx, hy, S * 2 - 1, S * 2 - 1, TFT_WHITE);
+  spr.fillRect(hx + S * 3, hy + S * 3, S - 1, S - 1, TFT_WHITE);
+}
+
+// Minimal: biała gałka i czarna kropka; powieki w kolorze tła
+static void eyeMinimal(float cx, float cy, int R, int P, uint32_t irisRGB) {
+  spr.fillSprite(c565(0xF4F4EF));
+  float rx = 16 + P * 0.42f, ry = rx * 1.25f;
+  spr.fillEllipse(cx, cy, rx, ry, c565(irisRGB));
+  spr.fillCircle(cx - rx * 0.35f, cy - ry * 0.4f, max(4, (int)(rx * 0.22f)), TFT_WHITE);
+}
+
+// strefy mocy jak w HA (KICKR strefa)
+static uint32_t zoneColor(float pct) {
+  if (pct < 52) return 0x9E9E9E;
+  if (pct < 76) return 0x2F80ED;
+  if (pct < 91) return 0x27AE60;
+  if (pct < 106) return 0xF2C94C;
+  if (pct < 121) return 0xF2994A;
+  return 0xEB5757;
+}
+
+// Licznik: tarcza z podziałką, źrenica jest wskazówką; podczas jazdy pokazuje moc
+static void eyeGauge(float cx, float cy, int R, int P, uint32_t irisRGB, float tm) {
+  bool live = powerAt && millis() - powerAt < 10000;
+  float pct = live ? powerW * 100.0f / max((int)powerFtp, 50) : 0;
+  float val = live ? constrain(pct / 150.0f, 0.0f, 1.0f) : 0.18f + 0.08f * sinf(tm * 0.7f) + 0.03f * sinf(tm * 2.3f);
+  uint32_t accent = live ? zoneColor(pct) : irisRGB;
+  uint16_t face = c565(mixRGB(irisRGB, 0x0B0F14, 0.88f));
+  spr.fillCircle(cx, cy, R, c565(mixRGB(accent, 0x000000, 0.35f)));
+  spr.fillCircle(cx, cy, R - 5, face);
+  // łuk skali 270° (od lewego dołu do prawego dołu); drawArc liczy kąty od dołu zgodnie z ruchem wskazówek
+  const float a0 = 45, sweep = 270;
+  spr.drawArc(cx, cy, R - 10, R - 16, a0, a0 + sweep, c565(mixRGB(irisRGB, 0x0B0F14, 0.7f)), face, true);
+  float aVal = a0 + sweep * val;
+  if (aVal > a0 + 1) spr.drawArc(cx, cy, R - 10, R - 16, a0, aVal, c565(accent), face, true);
+  // podziałka
+  for (int i = 0; i <= 10; i++) {
+    float ang = (a0 + sweep * i / 10.0f + 90) * DEG_TO_RAD;
+    float r0 = R - 22, r1 = R - (i % 5 == 0 ? 36 : 29);
+    spr.drawWideLine(cx + cosf(ang) * r0, cy + sinf(ang) * r0, cx + cosf(ang) * r1, cy + sinf(ang) * r1,
+                     i % 5 == 0 ? 3 : 2, c565(mixRGB(0xFFFFFF, 0x0B0F14, 0.25f)), face);
+  }
+  // wskazówka
+  float na = (aVal + 90) * DEG_TO_RAD;
+  float L = R - 30;
+  spr.drawWedgeLine(cx, cy, cx + cosf(na) * L, cy + sinf(na) * L, 7, 2, c565(accent), face);
+  int hub = max(10, P / 3);
+  spr.fillCircle(cx, cy, hub, c565(settings.pupilColor == 0 ? 0x1C2228 : settings.pupilColor));
+  spr.fillCircle(cx, cy, hub / 2, c565(accent));
+  if (live) {
+    char b[8]; snprintf(b, sizeof(b), "%d", (int)powerW);
+    spr.setTextDatum(MC_DATUM);
+    spr.setTextColor(TFT_WHITE);
+    spr.drawString(b, cx, cy + R * 0.5f, 4);
+  }
+}
+
 static void drawRoundEye(bool right, float openness, float irisScale, float pupilScale,
                          uint32_t irisRGB, float slant, float offX, float offY) {
   uint16_t bg = c565(settings.bgColor);
@@ -330,12 +464,17 @@ static void drawRoundEye(bool right, float openness, float irisScale, float pupi
     case STYLE_CAT:    eyeCat(cx, cy, R, P, irisRGB); break;
     case STYLE_ROBOT:  eyeRobot(cx, cy, R, P, irisRGB, tm); break;
     case STYLE_DRAGON: eyeDragon(cx, cy, R, P, irisRGB, tm); break;
+    case STYLE_OWL:    eyeOwl(cx, cy, R, P, irisRGB); break;
+    case STYLE_GALAXY: eyeGalaxy(cx, cy, R, P, irisRGB, tm); break;
+    case STYLE_PIXEL:  eyePixel(cx, cy, R, P, irisRGB); break;
+    case STYLE_MINIMAL: eyeMinimal(cx, cy, R, P, irisRGB); break;
+    case STYLE_GAUGE:  eyeGauge(cx, cy, R, P, irisRGB, tm); break;
     default:           eyeKawaii(cx, cy, R, P, irisRGB); break;
   }
 
   if (openness < 0.999f || slant != 0) {
     float half = (R + 14) * max(openness, 0.0f);
-    drawLids(right, cx, cy, half, slant, bg, settings.eyeStyle == STYLE_ROBOT);
+    drawLids(right, cx, cy, half, slant, bg, settings.eyeStyle == STYLE_ROBOT || settings.eyeStyle == STYLE_PIXEL || settings.eyeStyle == STYLE_GAUGE);
   }
 }
 
@@ -765,6 +904,7 @@ static float blinkOpenness(uint32_t now, Mood m) {
     doubleBlink = random(0, 100) < 15;
   }
   blinkDur = (m == MOOD_SLEEPY) ? 450 : 170;
+  if (settings.eyeStyle == STYLE_OWL) blinkDur = blinkDur * 2 + 80;   // sowa mruga powoli i ciężko
   if (!blinking) return 1.0f;
   uint32_t t = now - blinkStart;
   uint32_t total = doubleBlink ? blinkDur * 2 + 80 : blinkDur;

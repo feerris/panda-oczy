@@ -11,8 +11,8 @@ const char* const MOOD_NAMES[MOOD_COUNT] = {
   "Smutna", "Serduszka", "Gwiazdki", "Śpi"
 };
 
-const char* const STYLE_IDS[STYLE_COUNT] = { "kawaii", "kot", "robot", "smok" };
-const char* const STYLE_NAMES[STYLE_COUNT] = { "Kawaii", "Kot", "Robot", "Smok" };
+const char* const STYLE_IDS[STYLE_COUNT] = { "kawaii", "kot", "robot", "smok", "sowa", "galaktyka", "pixel", "minimal", "licznik" };
+const char* const STYLE_NAMES[STYLE_COUNT] = { "Kawaii", "Kot", "Robot", "Smok", "Sowa", "Galaktyka", "Pixel", "Minimal", "Licznik" };
 
 const char* const ICON_IDS[ICON_COUNT] = {
   "drukarka", "zmywarka", "pralka", "poczta", "dzwonek", "uwaga", "ok",

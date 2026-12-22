@@ -179,3 +179,10 @@ Pierwsze wgranie musi przejść przez USB (PlatformIO → Upload). Kolejne aktua
 
 - **Tryb nocny** – w ustawionych godzinach (domyślnie 23:00–7:00) panda zasypia, a po kilku sekundach ekrany gasną. Ikona zdarzenia, komenda z panelu albo dotyk budzi ją na chwilę. Czas pobierany z NTP (strefa Polski). W HA: `switch.panda_tryb_nocny`.
 - **Głaskanie** – czujnik pojemnościowy ESP32-S3 na **GPIO4**. Wystarczy kawałek taśmy miedzianej (lub aluminiowej) przyklejony od środka głowy i przewód do GPIO4. Krótki dotyk = uśmiech, przytrzymanie 1,5 s = serduszka. Czułość i podgląd odczytu w panelu (Wygląd → Głaskanie). W HA: encja zdarzenia `event.panda_glaskanie` (`krotkie` / `dlugie`).
+
+
+## Nowe style oczu (od 1.7.0)
+
+`sowa`, `galaktyka`, `pixel`, `minimal`, `licznik`. Każdy styl pamięta swój kolor tęczówki.
+Styl **Licznik** pokazuje moc z trenażera: wyślij na `panda/moc` liczbę watów albo `{"w":245,"ftp":260}`.
+Wskazówka pokazuje % FTP (skala do 150%), kolor zmienia się wg stref. Bez danych przez 10 s tarcza wraca do spokojnego kołysania.

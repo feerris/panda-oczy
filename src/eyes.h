@@ -13,7 +13,8 @@ void eyesShowIcon(int icon, uint32_t ms);      // ikona zdarzenia zamiast oczu
 void eyesSetProgress(int pct);                 // postęp (0..100) jako pierścień wokół oka; <0 wyłącza                               // puszczenie oczka
 // Spojrzenie w kierunku x,y (-1..1; x<0 = w lewo patrząc na pandę, y<0 = w górę) przez ms
 void eyesLookAt(float x, float y, uint32_t ms);
-void eyesRequestRotation();                    // po zmianie obrotu w ustawieniach
+void eyesRequestRotation();
+void eyesSetPower(int watts, int ftp);         // moc z trenażera dla stylu Licznik                    // po zmianie obrotu w ustawieniach
 
 // Tryb nocny: w nocy ekrany gasną (po krótkiej "zasypiającej" minie).
 void eyesSetNight(bool night);                 // wołane co sekundę z pętli głównej

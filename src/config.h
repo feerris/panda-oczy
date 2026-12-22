@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.6.0"
+#define FW_VERSION "1.7.0"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
@@ -28,6 +28,11 @@ enum EyeStyle : uint8_t {
   STYLE_CAT,
   STYLE_ROBOT,
   STYLE_DRAGON,
+  STYLE_OWL,
+  STYLE_GALAXY,
+  STYLE_PIXEL,
+  STYLE_MINIMAL,
+  STYLE_GAUGE,
   STYLE_COUNT
 };
 
@@ -80,7 +85,7 @@ struct Settings {
   uint8_t  nightTo     = 7;
   bool     touchOn     = true;  // głaskanie: czujnik dotyku (taśma miedziana na PIN_TOUCH)
   uint8_t  touchSens   = 60;    // czułość 0..100
-  uint32_t styleIris[STYLE_COUNT] = {0x6B3E1F, 0x9BC53D, 0x00D8FF, 0xFF6A00}; // zapamiętany kolor tęczówki każdego stylu
+  uint32_t styleIris[STYLE_COUNT] = {0x6B3E1F, 0x9BC53D, 0x00D8FF, 0xFF6A00, 0xF2A21B, 0x7B4DFF, 0x4FC3F7, 0x161616, 0x3DDC84}; // zapamiętany kolor tęczówki każdego stylu
 
   // --- sieć ---
   char     hostname[32]  = "panda";

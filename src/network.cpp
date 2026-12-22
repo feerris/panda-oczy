@@ -333,6 +333,11 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
     bool on = msg.equalsIgnoreCase("ON") || msg == "1" || msg.equalsIgnoreCase("true");
     if (on != settings.nightOn) { settings.nightOn = on; settingsSave(); }
     nightDirty = true;
+  } else if (tp == topic("moc")) {
+    // 245  albo  {"w":245,"ftp":260}
+    JsonDocument d;
+    if (!deserializeJson(d, msg) && d.is<JsonObject>()) eyesSetPower(d["w"] | 0, d["ftp"] | 0);
+    else eyesSetPower(msg.toInt(), 0);
   } else if (tp == topic("postep")) {
     // 0..100 albo "koniec"
     if (msg.length() && isdigit((unsigned char)msg[0])) eyesSetProgress(msg.toInt());
@@ -400,6 +405,7 @@ static void mqttLoop() {
     mqtt.subscribe(topic("swieta/set").c_str());
     mqtt.subscribe(topic("postep").c_str());
     mqtt.subscribe(topic("noc/set").c_str());
+    mqtt.subscribe(topic("moc").c_str());
     nightDirty = true;
     xmasDirty = true;
     mqtt.subscribe(topic("update/install").c_str());
