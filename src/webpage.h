@@ -5,176 +5,219 @@ static const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="pl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Panda">
-<meta name="theme-color" content="#F3F5F2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#151816" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0E1A45">
 <title>Panda</title>
 <style>
-:root{--bg:#F3F5F2;--card:#FFFFFF;--ink:#1C201D;--mut:#69716B;--line:#E1E5E0;--acc:#3F7D3A;--acc2:#E6F0E3;--snow:#FBFBF8;--patch:#1A1A1A;--warn:#B3412F;
---f:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,"Segoe UI",sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#151816;--card:#1F2320;--ink:#ECEFEB;--mut:#9AA39C;--line:#2E3430;--acc:#7FBF6F;--acc2:#24331F;--warn:#E07A66}}
+:root{--bg1:#0E1A45;--bg2:#2A1A5E;--glass:rgba(255,255,255,.055);--glass2:rgba(255,255,255,.09);--edge:rgba(255,255,255,.10);
+--ink:#EEF1FA;--mut:#9DA6C7;--dim:#6C759A;--acc:#5AA9FF;--ok:#3DDC84;--bad:#FF6B6B;--warn:#FFC857;
+--f:-apple-system,"SF Pro Display",system-ui,"Segoe UI",sans-serif;--m:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--f)}
-main{max-width:560px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+html{background:var(--bg1)}
+body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 var(--f)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(1200px 700px at 85% 110%,#4B2386 0,transparent 60%),radial-gradient(900px 600px at 0% 0%,#14296B 0,transparent 55%),linear-gradient(160deg,var(--bg1),var(--bg2))}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.face{background:var(--snow);border-radius:28px;padding:26px 16px 22px;text-align:center;color:#1C201D}
-.eyes{display:flex;justify-content:center;gap:34px}
-.patch{width:116px;height:132px;background:var(--patch);border-radius:50% 50% 46% 54%/58% 58% 42% 42%;display:grid;place-items:center}
-.patch.l{transform:rotate(16deg)}.patch.r{transform:rotate(-16deg)}
-.patch svg{width:84px;height:84px;border-radius:50%;display:block}
-.patch.l svg{transform:rotate(-16deg)}.patch.r svg{transform:rotate(16deg)}
-.face h1{font-size:28px;font-weight:700;margin:18px 0 2px;letter-spacing:-.01em}
-.now{color:#5C645E;font-size:15px}
-.conn{display:flex;justify-content:center;gap:14px;margin-top:10px;font-size:13px;color:#5C645E}
-.conn i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#C9CEC8;margin-right:6px;vertical-align:1px}
-.conn i.ok{background:#3F9D4A}.conn i.bad{background:#D0573F}
-.upd{margin-top:14px;background:var(--acc2);border-radius:18px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.upd[hidden]{display:none}
-.upd p{margin:0;font-size:15px}
-h2{font-size:20px;font-weight:700;margin:26px 4px 10px}
-.sub{color:var(--mut);font-size:14px;margin:-6px 4px 12px}
-.moods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.mood{background:var(--card);border:1.5px solid transparent;border-radius:16px;padding:10px 6px 8px;text-align:center}
-.mood svg{width:44px;height:44px;display:block;margin:0 auto 4px;border-radius:50%}
-.mood span{font-size:14px}
-.mood.on{border-color:var(--acc);background:var(--acc2)}
-.seg{display:flex;background:var(--card);border-radius:12px;padding:3px;margin:12px 0 0}
-.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 4px;font-size:14px;color:var(--mut)}
-.seg button.on{background:var(--acc);color:#fff;font-weight:600}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.btn{border:0;border-radius:14px;padding:12px 14px;background:var(--card);font-size:15px;font-weight:600}
-.btn.pri{background:var(--acc);color:#fff}
-.btn.danger{color:var(--warn);background:var(--card)}
-.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,40px);gap:6px;justify-content:center;margin-top:10px}
-.pad button{border:0;border-radius:12px;background:var(--card);font-size:18px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:0;border-radius:999px;padding:8px 14px;background:var(--card);font-size:14px}
-.group{background:var(--card);border-radius:18px;overflow:hidden}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px calc(90px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.logo{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--edge)}
+.brand b{display:block;font-size:19px;letter-spacing:.32em;font-weight:700}
+.brand span{display:block;font-size:11px;letter-spacing:.38em;color:var(--mut)}
+.hdr-r{margin-left:auto;display:flex;align-items:center;gap:14px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--edge);font-weight:600;font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(61,220,132,.18)}.dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(255,107,107,.18)}
+.clock{text-align:right;line-height:1.1}.clock b{font-size:26px;font-weight:300;letter-spacing:.02em}.clock span{display:block;font-size:12px;color:var(--mut)}
+.grid{display:grid;gap:16px}
+@media(min-width:900px){.grid{grid-template-columns:380px 1fr;align-items:start}.side{position:sticky;top:18px}}
+.card{background:var(--glass);border:1px solid var(--edge);border-radius:22px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.hero{padding:22px 18px 18px;text-align:center}
+.eyes{display:flex;justify-content:center;gap:22px}
+.eye{width:128px;height:128px;border-radius:50%;padding:7px;background:#0A0F24;border:1px solid var(--edge);box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.04)}
+.eye svg{width:100%;height:100%;border-radius:50%;display:block}
+.hero h1{font-size:22px;margin:16px 0 2px;font-weight:700}
+.now{color:var(--mut);font-size:14px}
+.conn{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.conn .pill{font-size:13px;font-weight:500;padding:6px 12px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.stat{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.ring{width:46px;height:46px;flex:none;position:relative}
+.ring svg{width:46px;height:46px;transform:rotate(-90deg)}
+.ring em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700}
+.ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--glass2);flex:none}
+.stat b{display:block;font-size:17px;font-weight:700;line-height:1.15}
+.stat small{display:block;color:var(--mut);font-size:12px}
+.mono{font-family:var(--m);font-size:12px;color:var(--mut)}
+.upd{margin-top:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;border-color:rgba(90,169,255,.45);background:rgba(90,169,255,.12)}
+.upd[hidden]{display:none}.upd p{margin:0;flex:1}
+.tabs{display:flex;gap:8px;margin-bottom:6px;position:sticky;top:0;z-index:3;padding:10px 0;overflow-x:auto}
+.tabs button{border:1px solid var(--edge);background:var(--glass);border-radius:999px;padding:9px 18px;font-weight:600;color:var(--ink);white-space:nowrap;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tabs button span{color:var(--mut);font-weight:500;margin-left:6px;font-size:13px}
+.tabs button.on{background:rgba(90,169,255,.18);border-color:rgba(90,169,255,.6)}
+h2{font-size:21px;font-weight:700;margin:20px 2px 4px}
+.sub{color:var(--mut);font-size:13px;margin:0 2px 12px}
+.moods{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.mood,.st{border:1px solid var(--edge);background:var(--glass);border-radius:18px;padding:12px 6px 10px;text-align:center;font-size:14px;color:var(--ink);transition:background .15s,border-color .15s}
+.mood:hover,.st:hover{background:var(--glass2)}
+.mood svg,.st svg{width:52px;height:52px;display:block;margin:0 auto 7px;border-radius:50%;box-shadow:0 0 0 1px var(--edge)}
+.mood.on,.st.on{border-color:rgba(90,169,255,.7);background:rgba(90,169,255,.15)}
+.styles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--glass);border:1px solid var(--edge);margin-top:12px;flex-wrap:wrap}
+.seg button{border:0;background:none;border-radius:999px;padding:7px 14px;font-size:13px;color:var(--mut)}
+.seg button.on{background:var(--acc);color:#06122E;font-weight:700}
+.segl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.segl .mono{margin-top:12px}
+.two{display:grid;gap:12px;align-items:start}
+@media(min-width:620px){.two{grid-template-columns:1fr 1fr}}
+.panel{padding:16px}
+.panel h3{margin:0 0 10px;font-size:15px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{border:1px solid var(--edge);border-radius:14px;padding:11px 14px;background:var(--glass);font-weight:600;font-size:14px;color:var(--ink)}
+.btn:hover{background:var(--glass2)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#06122E}
+.btn.danger{color:var(--bad)}
+.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,42px);gap:6px;justify-content:center}
+.pad button{border:1px solid var(--edge);border-radius:12px;background:var(--glass);font-size:17px}
+.pad button:hover{background:var(--glass2)}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.icn{display:flex;align-items:center;gap:10px;border:1px solid var(--edge);background:var(--glass);border-radius:14px;padding:10px 12px;font-size:14px;text-align:left}
+.icn:hover{background:var(--glass2)}.icn i{font-style:normal;font-size:18px}
+.group{overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:52px}
-.row+.row{border-top:1px solid var(--line)}
+.row+.row{border-top:1px solid var(--edge)}
 .row label,.row .k{flex:1}
-.row .v{color:var(--mut);font-size:15px;min-width:34px;text-align:right}
+.row .v{color:var(--mut);font-family:var(--m);font-size:13px;min-width:40px;text-align:right}
 .row input[type=range]{flex:1.3;accent-color:var(--acc)}
-.row input[type=color]{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;padding:0;background:none;overflow:hidden}
+.row input[type=color]{width:32px;height:32px;border:1px solid var(--edge);border-radius:50%;padding:0;background:none;overflow:hidden}
 .row input[type=color]::-webkit-color-swatch-wrapper{padding:0}.row input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
-.row select{border:0;background:none;color:var(--mut);text-align:right;padding:4px 0}
-.row input[type=text],.row input[type=password],.row input[type=number]{flex:1.3;border:0;background:none;text-align:right;color:var(--mut);padding:4px 0;min-width:0}
-.sw{appearance:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;transition:background .15s}
+.row select{border:1px solid var(--edge);background:rgba(0,0,0,.25);border-radius:10px;color:var(--ink);padding:6px 8px}
+.row input[type=text],.row input[type=password],.row input[type=number]{flex:1.3;border:1px solid var(--edge);background:rgba(0,0,0,.25);border-radius:10px;text-align:right;color:var(--ink);padding:7px 10px;min-width:0}
+.sw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:999px;background:rgba(255,255,255,.15);position:relative;transition:background .15s;flex:none}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
-.sw:checked{background:var(--acc)}.sw:checked::after{transform:translateX(18px)}
-.styles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.st{background:var(--card);border:1.5px solid transparent;border-radius:16px;padding:10px 4px 8px;text-align:center;font-size:14px}
-.st svg{width:52px;height:52px;display:block;margin:0 auto 6px;border-radius:50%}
-.st.on{border-color:var(--acc);background:var(--acc2)}
-.savebar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));display:none;justify-content:center;padding:0 16px}
-.savebar.show{display:flex}
-.savebar div{max-width:528px;width:100%;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:8px}
-.savebar span{flex:1;font-size:15px}
-.savebar button{border:0;border-radius:11px;padding:8px 12px;font-weight:600;font-size:14px;background:transparent;color:var(--bg)}
-.savebar button.pri{background:var(--acc);color:#fff}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
-nav div{display:flex;max-width:560px;width:100%}
-nav button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:13px;color:var(--mut)}
-nav button b{display:block;width:26px;height:4px;border-radius:2px;margin:0 auto 7px;background:transparent}
-nav button.on{color:var(--ink);font-weight:600}nav button.on b{background:var(--acc)}
+.sw:checked{background:var(--ok)}.sw:checked::after{transform:translateX(18px)}
 .tab{display:none}.tab.on{display:block}
-.note{color:var(--mut);font-size:13px;margin:8px 4px 0}
-#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-80px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:14px;transition:transform .2s;z-index:5}
+.note{color:var(--mut);font-size:13px;margin:8px 2px 0}.note.w{color:var(--warn)}
+.savebar{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:none;justify-content:center;padding:0 16px;z-index:6}
+.savebar.show{display:flex}
+.savebar div{max-width:520px;width:100%;background:rgba(20,26,60,.92);border:1px solid var(--edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.savebar span{flex:1}
+.savebar button{border:0;border-radius:11px;padding:8px 14px;font-weight:600;background:transparent}
+.savebar button.pri{background:var(--acc);color:#06122E}
+#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-90px);background:rgba(20,26,60,.95);border:1px solid var(--edge);padding:10px 18px;border-radius:999px;font-size:14px;transition:transform .2s;z-index:9}
 #toast.v{transform:translate(-50%,0)}
+@media(max-width:520px){.eye{width:112px;height:112px}.clock{display:none}.styles{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<main>
-<section class="face" aria-label="Podgląd oczu">
-<div class="eyes"><div class="patch l" id="eyeL"></div><div class="patch r" id="eyeR"></div></div>
-<h1>Panda</h1>
+<div class="wrap">
+<header>
+<div class="logo" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="14" r="10" fill="none" stroke="#5AA9FF" stroke-width="2"/><circle cx="5" cy="5" r="3.2" fill="#5AA9FF"/><circle cx="21" cy="5" r="3.2" fill="#5AA9FF"/><ellipse cx="9" cy="13" rx="2.4" ry="3" fill="#EEF1FA"/><ellipse cx="17" cy="13" rx="2.4" ry="3" fill="#EEF1FA"/></svg></div>
+<div class="brand"><b>PANDA</b><span>OCZY</span></div>
+<div class="hdr-r"><span class="pill"><i class="dot" id="dOn"></i><span id="tOn">łączenie</span></span><div class="clock"><b id="clk">--:--</b><span id="dte"></span></div></div>
+</header>
+<div class="grid">
+<aside class="side">
+<section class="card hero" aria-label="Podgląd oczu">
+<div class="eyes"><div class="eye" id="eyeL"></div><div class="eye" id="eyeR"></div></div>
+<h1 id="moodName">Panda</h1>
 <div class="now" id="now">Łączenie…</div>
-<div class="conn"><span><i id="dW"></i><span id="tW">Wi-Fi</span></span><span><i id="dM"></i><span id="tM">Home Assistant</span></span></div>
+<div class="conn"><span class="pill"><i class="dot" id="dW"></i><span id="tW">Wi-Fi</span></span><span class="pill"><i class="dot" id="dM"></i><span id="tM">Home Assistant</span></span></div>
 </section>
-<div class="upd" id="upd" hidden><p id="updTxt"></p><button class="btn pri" onclick="installUpd()">Aktualizuj</button></div>
+<div class="card upd" id="upd" hidden><p id="updTxt"></p><button class="btn pri" onclick="installUpd()">Aktualizuj</button></div>
+<div class="stats">
+<div class="card stat"><div class="ring"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="19" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle id="rW" cx="23" cy="23" r="19" fill="none" stroke="#5AA9FF" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 120"/></svg><em id="rWt">–</em></div><div><b>Wi-Fi</b><small class="mono" id="sW">– dBm</small></div></div>
+<div class="card stat"><div class="ic" id="icHA"><i class="dot" id="dHA"></i></div><div><b id="sHA">HA</b><small>MQTT</small></div></div>
+<div class="card stat"><div class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#9DA6C7" stroke-width="1.8"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></svg></div><div><b id="sUp">–</b><small>działa od</small></div></div>
+<div class="card stat"><div class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#9DA6C7" stroke-width="1.8"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 1.5v2.5M12 1.5v2.5M8 16v2.5M12 16v2.5M1.5 8H4M1.5 12H4M16 8h2.5M16 12h2.5"/></svg></div><div><b id="sFw">–</b><small>firmware</small></div></div>
+</div>
+</aside>
+<main>
+<div class="tabs" role="tablist">
+<button class="on" data-t="miny">Miny<span id="cM"></span></button><button data-t="wyglad">Wygląd</button><button data-t="ust">Ustawienia</button>
+</div>
 
 <div class="tab on" id="t-miny">
 <h2>Mina</h2>
+<p class="sub">Dotknij, żeby zmienić. Wybierz czas, jeśli ma wrócić sama.</p>
 <div class="moods" id="moods"></div>
 <div class="seg" id="dur" role="group" aria-label="Jak długo">
 <button data-s="0" class="on">Na stałe</button><button data-s="5">5 s</button><button data-s="30">30 s</button><button data-s="300">5 min</button></div>
-<h2>Gesty</h2>
-<div class="acts"><button class="btn" onclick="post('/api/blink')">Mrugnij</button><button class="btn" onclick="post('/api/wink')">Puść oczko</button></div>
-<div class="pad" aria-label="Kierunek spojrzenia">
+<div class="two" style="margin-top:18px">
+<section class="card panel"><h3>Gesty</h3><div class="acts"><button class="btn" onclick="post('/api/blink')">Mrugnij</button><button class="btn" onclick="post('/api/wink')">Puść oczko</button></div></section>
+<section class="card panel"><h3>Spojrzenie</h3><div class="pad" aria-label="Kierunek spojrzenia">
 <span></span><button aria-label="Spójrz w górę" onclick="look('gora')">↑</button><span></span>
 <button aria-label="Spójrz w lewo" onclick="look('lewo')">←</button><button aria-label="Patrz przed siebie" onclick="look('srodek')">•</button><button aria-label="Spójrz w prawo" onclick="look('prawo')">→</button>
-<span></span><button aria-label="Spójrz w dół" onclick="look('dol')">↓</button><span></span></div>
+<span></span><button aria-label="Spójrz w dół" onclick="look('dol')">↓</button><span></span></div></section>
+</div>
 <h2>Ikony</h2>
-<p class="sub">Pokazują się na 8 sekund zamiast oczu.</p>
-<div class="chips" id="icons"></div>
+<div class="segl"><div class="seg" id="idur" role="group" aria-label="Czas ikony"><button data-s="8" class="on">8 s</button><button data-s="30">30 s</button><button data-s="90">1,5 min</button></div><span class="mono">tyle ikona zastępuje oczy</span></div>
+<div class="icons" id="icons" style="margin-top:12px"></div>
 </div>
 
 <div class="tab" id="t-wyglad">
 <h2>Styl oczu</h2>
+<p class="sub">Zmienia się od razu i zostaje zapisany.</p>
 <div class="styles" id="styles"></div>
-<h2>Kolory</h2>
-<div class="group">
+<div class="two" style="margin-top:18px">
+<section><h3 class="sub" style="margin-bottom:8px">Kolory</h3><div class="card group">
 <div class="row"><label for="c-iris">Tęczówka</label><input type="color" id="c-iris" data-k="iris"></div>
 <div class="row"><label for="c-pupil">Źrenica</label><input type="color" id="c-pupil" data-k="pupil"></div>
 <div class="row"><label for="c-bg">Tło ekranu</label><input type="color" id="c-bg" data-k="bg"></div>
 <div class="row"><label for="c-heart">Serduszka i rumieńce</label><input type="color" id="c-heart" data-k="heart"></div>
 <div class="row"><label for="c-star">Gwiazdki</label><input type="color" id="c-star" data-k="star"></div>
-</div>
-<h2>Oczy</h2>
-<div class="group">
-<div class="row"><label for="r-is">Tęczówka</label><input type="range" id="r-is" min="60" max="115" data-k="irisSize"><span class="v"></span></div>
-<div class="row"><label for="r-ps">Źrenica</label><input type="range" id="r-ps" min="20" max="90" data-k="pupilSize"><span class="v"></span></div>
-<div class="row"><label for="r-bl">Mruganie co</label><input type="range" id="r-bl" min="1" max="30" data-k="blinkEvery" data-u=" s"><span class="v"></span></div>
-<div class="row"><label for="r-lk">Rozglądanie się</label><input type="range" id="r-lk" min="0" max="100" data-k="lookAmount" data-u="%"><span class="v"></span></div>
-<div class="row"><label for="r-q">Charakter</label><input type="range" id="r-q" min="0" max="100" data-k="quirks" data-u="%"><span class="v"></span></div>
-<div class="row"><label for="s-bl">Rumieńce przy uśmiechu</label><input type="checkbox" class="sw" id="s-bl" data-k="blush"></div>
-<div class="row"><label for="s-xm">Tryb świąteczny</label><input type="checkbox" class="sw" id="s-xm" data-k="xmas"></div>
-</div>
-<p class="note">Charakter to wybryki: oczko, zerkanie, zez, ziewanie. Przy 0% ich nie ma.</p>
-<h2>Ekrany</h2>
-<div class="group">
+</div></section>
+<section><h3 class="sub" style="margin-bottom:8px">Ekrany</h3><div class="card group">
 <div class="row"><label for="o-l">Obrót lewego oka</label><select id="o-l" data-k="rotLeft"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
 <div class="row"><label for="o-r">Obrót prawego oka</label><select id="o-r" data-k="rotRight"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
 <div class="row"><label for="o-m">Mina po włączeniu</label><select id="o-m" data-k="defaultMood"></select></div>
+<div class="row"><label for="s-xm">Tryb świąteczny</label><input type="checkbox" class="sw" id="s-xm" data-k="xmas"></div>
+<div class="row"><label for="s-bl">Rumieńce przy uśmiechu</label><input type="checkbox" class="sw" id="s-bl" data-k="blush"></div>
+</div></section>
 </div>
+<h3 class="sub" style="margin:18px 2px 8px">Zachowanie</h3>
+<div class="card group">
+<div class="row"><label for="r-is">Wielkość tęczówki</label><input type="range" id="r-is" min="60" max="115" data-k="irisSize"><span class="v"></span></div>
+<div class="row"><label for="r-ps">Wielkość źrenicy</label><input type="range" id="r-ps" min="20" max="90" data-k="pupilSize"><span class="v"></span></div>
+<div class="row"><label for="r-bl">Mruganie co</label><input type="range" id="r-bl" min="1" max="30" data-k="blinkEvery" data-u=" s"><span class="v"></span></div>
+<div class="row"><label for="r-lk">Rozglądanie się</label><input type="range" id="r-lk" min="0" max="100" data-k="lookAmount" data-u="%"><span class="v"></span></div>
+<div class="row"><label for="r-q">Charakter</label><input type="range" id="r-q" min="0" max="100" data-k="quirks" data-u="%"><span class="v"></span></div>
+</div>
+<p class="note">Charakter to wybryki: oczko, zerkanie, zez, ziewanie. Przy 0% ich nie ma.</p>
 </div>
 
 <div class="tab" id="t-ust">
-<h2>Home Assistant</h2>
-<div class="group">
-<div class="row"><label for="n-h">Adres brokera MQTT</label><input type="text" id="n-h" placeholder="np. 192.168.1.10" autocomplete="off"></div>
+<div class="two">
+<section><h2>Home Assistant</h2><p class="sub">Połączenie przez MQTT.</p><div class="card group">
+<div class="row"><label for="n-h">Broker</label><input type="text" id="n-h" placeholder="np. 192.168.1.10" autocomplete="off"></div>
 <div class="row"><label for="n-p">Port</label><input type="number" id="n-p" placeholder="1883"></div>
 <div class="row"><label for="n-u">Użytkownik</label><input type="text" id="n-u" autocomplete="off"></div>
 <div class="row"><label for="n-pw">Hasło</label><input type="password" id="n-pw" autocomplete="new-password"></div>
 <div class="row"><label for="n-t">Temat</label><input type="text" id="n-t"></div>
-</div>
-<h2>Panda w sieci</h2>
-<div class="group">
+</div></section>
+<section><h2>Panda w sieci</h2><p class="sub">Nazwa i dostęp do panelu.</p><div class="card group">
 <div class="row"><label for="n-n">Nazwa</label><input type="text" id="n-n"></div>
 <div class="row"><label for="n-pp">Nowe hasło panelu</label><input type="password" id="n-pp" autocomplete="new-password"></div>
+</div><p class="note w" id="netNote"></p>
+<div class="acts" style="grid-template-columns:1fr;margin-top:10px"><button class="btn pri" onclick="saveNet()">Zapisz ustawienia sieci</button></div></section>
 </div>
-<p class="note" id="netNote"></p>
-<div class="acts" style="grid-template-columns:1fr"><button class="btn pri" onclick="saveNet()">Zapisz ustawienia sieci</button></div>
 <h2>Urządzenie</h2>
-<div class="group">
+<div class="card group">
 <div class="row"><span class="k">Wersja</span><span class="v" id="i-fw"></span></div>
 <div class="row"><span class="k">Adres</span><span class="v" id="i-ip"></span></div>
 <div class="row"><span class="k">Sygnał Wi-Fi</span><span class="v" id="i-rssi"></span></div>
 <div class="row"><span class="k">Działa od</span><span class="v" id="i-up"></span></div>
 </div>
 <p class="note" id="updState"></p>
-<div class="acts"><button class="btn" onclick="checkUpd()">Sprawdź aktualizacje</button><button class="btn" onclick="location.href='/update'">Wgraj plik</button>
+<div class="acts" style="margin-top:10px"><button class="btn" onclick="checkUpd()">Sprawdź aktualizacje</button><button class="btn" onclick="location.href='/update'">Wgraj plik</button>
 <button class="btn" onclick="ask('Zrestartować pandę?')&&post('/api/restart')">Uruchom ponownie</button><button class="btn danger" onclick="ask('Skasować Wi-Fi? Panda otworzy sieć Panda-Setup.')&&post('/api/wifi-reset')">Zmień Wi-Fi</button></div>
-<div class="acts" style="grid-template-columns:1fr"><button class="btn danger" onclick="ask('Przywrócić ustawienia fabryczne? Stracisz kolory, Wi-Fi i MQTT.')&&post('/api/factory-reset')">Przywróć ustawienia fabryczne</button></div>
+<div class="acts" style="grid-template-columns:1fr;margin-top:8px"><button class="btn danger" onclick="ask('Przywrócić ustawienia fabryczne? Stracisz kolory, Wi-Fi i MQTT.')&&post('/api/factory-reset')">Przywróć ustawienia fabryczne</button></div>
 </div>
 </main>
+</div>
+</div>
 <div class="savebar" id="savebar"><div><span>Niezapisane zmiany</span><button onclick="load()">Cofnij</button><button class="pri" onclick="save()">Zapisz</button></div></div>
-<nav><div>
-<button class="on" data-t="miny"><b></b>Miny</button><button data-t="wyglad"><b></b>Wygląd</button><button data-t="ust"><b></b>Ustawienia</button>
-</div></nav>
 <div id="toast" role="status"></div>
 <script>
-let S=null,dur=0,dirty=false,tmr=null;
+let S=null,dur=0,idur=8,dirty=false,tmr=null,lastOk=0;
+const ICO={drukarka:'🖨️',zmywarka:'🍽️',pralka:'🧺',poczta:'✉️',dzwonek:'🔔',uwaga:'⚠️',ok:'✅',choinka:'🎄',prezent:'🎁',fajerwerki:'🎆',medal:'🏅',rower:'🚴',triathlon:'🏊'};
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const ask=t=>confirm(t);
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('v');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('v'),1800)}
@@ -205,12 +248,14 @@ return s+'</svg>'}
 function colors(){const c={...S.cfg};return c}
 function nameOf(list,id){const x=(list||[]).find(m=>m.id===id);return x?x.nazwa:id}
 function renderFace(){const c=colors(),m=S.widoczna||S.mina;$('#eyeL').innerHTML=eye(c.style,m,c,false);$('#eyeR').innerHTML=eye(c.style,m,c,true);
-$('#now').textContent=`${nameOf(S.miny,m)}, styl ${nameOf(S.style,c.style)}`}
+$('#moodName').textContent=nameOf(S.miny,m);$('#now').textContent=`styl ${nameOf(S.style,c.style)}`+(S.widoczna&&S.widoczna!==S.mina?` · wraca do: ${nameOf(S.miny,S.mina)}`:'');$('#cM').textContent=S.miny.length}
 function renderConn(){const n=S.net;const w=n.rssi>-60?'mocne':n.rssi>-72?'dobre':'słabe';
-$('#dW').className=n.rssi>-75?'ok':'bad';$('#tW').textContent='Wi-Fi '+w;
-$('#dM').className=n.mqttConnected?'ok':(n.mqttHost?'bad':'');$('#tM').textContent=n.mqttConnected?'Home Assistant':(n.mqttHost?'Brak połączenia z HA':'HA nieskonfigurowany');
+$('#dW').className='dot '+(n.rssi>-75?'ok':'bad');$('#tW').textContent='Wi-Fi '+w;
+$('#dM').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#tM').textContent=n.mqttConnected?'Home Assistant':(n.mqttHost?'Brak połączenia z HA':'HA nieskonfigurowany');
+$('#dHA').className='dot '+(n.mqttConnected?'ok':(n.mqttHost?'bad':''));$('#sHA').textContent=n.mqttConnected?'połączony':(n.mqttHost?'brak':'wyłączony');
+const pc=Math.max(0,Math.min(100,2*(n.rssi+100)));$('#rW').setAttribute('stroke-dasharray',(pc*1.19).toFixed(1)+' 120');$('#rW').setAttribute('stroke',pc>50?'#3DDC84':pc>30?'#FFC857':'#FF6B6B');$('#rWt').textContent=pc+'%';$('#sW').textContent=n.rssi+' dBm · '+n.ip;$('#sFw').textContent=S.fw;
 $('#i-fw').textContent=S.fw;$('#i-ip').textContent=n.ip;$('#i-rssi').textContent=n.rssi+' dBm';
-const u=n.uptime,d=Math.floor(u/86400),h=Math.floor(u%86400/3600),mi=Math.floor(u%3600/60);$('#i-up').textContent=(d?d+' d ':'')+(h?h+' h ':'')+mi+' min';
+const u=n.uptime,d=Math.floor(u/86400),h=Math.floor(u%86400/3600),mi=Math.floor(u%3600/60);$('#i-up').textContent=(d?d+' d ':'')+(h?h+' h ':'')+mi+' min';$('#sUp').textContent=d?d+' d '+h+' h':h?h+' h '+mi+' min':mi+' min';
 const up=S.update||{};const b=$('#upd');if(up.available&&up.status!=='pobieranie'){b.hidden=false;$('#updTxt').textContent=`Dostępna wersja ${up.latest}`}else b.hidden=true;
 $('#updState').textContent=up.status==='pobieranie'?'Pobieranie aktualizacji. Panda uruchomi się ponownie sama.':up.status&&up.status.startsWith('blad')?'Aktualizacja nie powiodła się: '+up.status.replace('blad: ',''):up.latest?(up.available?'':'Masz najnowszą wersję.'):''}
 function renderMoods(){const g=$('#moods');g.innerHTML='';const c=colors();S.miny.forEach(m=>{const b=document.createElement('button');b.className='mood'+(m.id===S.mina?' on':'');b.setAttribute('aria-pressed',m.id===S.mina);
@@ -218,12 +263,14 @@ b.innerHTML=eye(c.style,m.id,c,false)+`<span>${m.nazwa}</span>`;b.onclick=async(
 function renderStyles(){const g=$('#styles');g.innerHTML='';const c=colors();S.style.forEach(x=>{const b=document.createElement('button');b.className='st'+(x.id===c.style?' on':'');b.setAttribute('aria-pressed',x.id===c.style);
 b.innerHTML=eye(x.id,'normalna',{...c,iris:x.id===c.style?c.iris:({kawaii:'#6B3E1F',kot:'#9BC53D',robot:'#00D8FF',smok:'#FF6A00'}[x.id])},false)+x.nazwa;
 b.onclick=async()=>{await post('/api/config',{style:x.id,save:true});await load();toast('Styl: '+x.nazwa)};g.appendChild(b)})}
-function renderIcons(){const g=$('#icons');if(g.children.length)return;S.ikony.forEach(x=>{const b=document.createElement('button');b.className='chip';b.textContent=x.nazwa;b.onclick=()=>{post(`/api/icon?i=${x.id}&s=8`);toast('Ikona: '+x.nazwa)};g.appendChild(b)})}
+function renderIcons(){const g=$('#icons');if(g.children.length)return;S.ikony.forEach(x=>{const b=document.createElement('button');b.className='icn';b.innerHTML=`<i aria-hidden="true">${ICO[x.id]||'•'}</i>${x.nazwa}`;b.onclick=()=>{post(`/api/icon?i=${x.id}&s=${idur}`);toast(`${x.nazwa} przez ${idur>=60?'1,5 min':idur+' s'}`)};g.appendChild(b)})}
 function fillForm(){const c=S.cfg;const dm=$('#o-m');if(!dm.options.length)S.miny.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.nazwa;dm.appendChild(o)});
 $$('[data-k]').forEach(el=>{const k=el.dataset.k;if(el.type==='checkbox')el.checked=!!c[k];else el.value=c[k];showV(el)});
 const n=S.net;$('#n-h').value=n.mqttHost;$('#n-p').value=n.mqttPort;$('#n-u').value=n.mqttUser;$('#n-t').value=n.baseTopic;$('#n-n').value=n.hostname;
 $('#n-pw').placeholder=n.mqttPassSet?'bez zmian':'brak';$('#n-pp').placeholder=n.panelPassSet?'bez zmian':'ustaw hasło';
 $('#netNote').textContent=n.panelPassSet?'':'Panel nie ma hasła. Każdy w Twojej sieci może zmieniać ustawienia pandy.'}
+function online(ok){if(ok)lastOk=Date.now();const on=Date.now()-lastOk<12000;$('#dOn').className='dot '+(on?'ok':'bad');$('#tOn').textContent=on?'online':'offline'}
+function tick(){const d=new Date();$('#clk').textContent=d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});$('#dte').textContent=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'})}
 function showV(el){const v=el.parentNode.querySelector('.v');if(v&&el.type==='range')v.textContent=el.value+(el.dataset.u||'')}
 function val(el){if(el.type==='checkbox')return el.checked;if(el.type==='range'||el.dataset.k.startsWith('rot'))return parseInt(el.value);return el.value}
 function setDirty(d){dirty=d;$('#savebar').classList.toggle('show',d&&$('#t-wyglad').classList.contains('on'))}
@@ -237,28 +284,35 @@ function look(k){post(`/api/look?k=${k}&s=3`)}
 async function checkUpd(){await post('/api/update-check');toast('Sprawdzam aktualizacje');setTimeout(load,4000)}
 async function installUpd(){if(!ask('Zainstalować nową wersję? Panda uruchomi się ponownie.'))return;await post('/api/update-install');toast('Aktualizuję');$('#upd').hidden=true}
 $$('#dur button').forEach(b=>b.onclick=()=>{$$('#dur button').forEach(x=>x.classList.remove('on'));b.classList.add('on');dur=+b.dataset.s});
-$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$$('.tab').forEach(t=>t.classList.remove('on'));$('#t-'+b.dataset.t).classList.add('on');setDirty(dirty);scrollTo(0,0)});
-async function load(){try{const r=await fetch('/api/state');S=await r.json();setDirty(false);fillForm();renderFace();renderMoods();renderStyles();renderIcons();renderConn()}catch(e){$('#now').textContent='Panda nie odpowiada. Sprawdź, czy jest włączona.'}}
+$$('#idur button').forEach(b=>b.onclick=()=>{$$('#idur button').forEach(x=>x.classList.remove('on'));b.classList.add('on');idur=+b.dataset.s});
+$$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$$('.tab').forEach(t=>t.classList.remove('on'));$('#t-'+b.dataset.t).classList.add('on');setDirty(dirty)});
+async function load(){try{const r=await fetch('/api/state');S=await r.json();setDirty(false);fillForm();renderFace();renderMoods();renderStyles();renderIcons();renderConn();online(true)}catch(e){online(false);$('#now').textContent='Panda nie odpowiada. Sprawdź, czy jest włączona.'}}
 async function poll(){if(!S)return;try{const r=await fetch('/api/state');const n=await r.json();S.net=n.net;S.update=n.update;S.fw=n.fw;
 if(n.mina!==S.mina||n.widoczna!==S.widoczna){S.mina=n.mina;S.widoczna=n.widoczna;renderMoods();renderFace()}
-if(!dirty&&n.cfg.style!==S.cfg.style){S.cfg=n.cfg;renderFace();renderMoods();renderStyles();fillForm()}renderConn()}catch(e){}}
-load();setInterval(poll,4000);
+if(!dirty&&n.cfg.style!==S.cfg.style){S.cfg=n.cfg;renderFace();renderMoods();renderStyles();fillForm()}renderConn();online(true)}catch(e){online(false)}}
+tick();setInterval(tick,10000);load();setInterval(poll,4000);
 </script></body></html>
 )HTML";
 
 static const char UPDATE_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Panda – aktualizacja</title>
-<style>body{font:16px/1.5 -apple-system,system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 16px}
-progress{width:100%;height:18px}button{font:inherit;padding:10px 16px;border-radius:10px}</style></head><body>
-<h2>Aktualizacja firmware</h2>
-<p>Wybierz plik <b>firmware.bin</b> (PlatformIO: .pio/build/panda/firmware.bin).</p>
-<input type="file" id="f" accept=".bin"><br><br>
-<button onclick="go()">Wgraj</button> <a href="/">Wróć</a><br><br>
-<progress id="p" value="0" max="100"></progress><p id="m"></p>
+<meta name="theme-color" content="#0E1A45"><title>Panda – aktualizacja</title>
+<style>body{margin:0;min-height:100vh;font:15px/1.5 -apple-system,system-ui,sans-serif;color:#EEF1FA;background:linear-gradient(160deg,#0E1A45,#2A1A5E);display:grid;place-items:center;padding:16px;box-sizing:border-box}
+.c{max-width:460px;width:100%;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:24px}
+h2{margin:0 0 6px}p{color:#9DA6C7;margin:0 0 16px}code{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+input{width:100%;margin-bottom:14px;color:#EEF1FA}
+.b{display:flex;gap:8px}button,a{font:inherit;font-weight:600;padding:10px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#EEF1FA;text-decoration:none;cursor:pointer}
+button{background:#5AA9FF;border-color:#5AA9FF;color:#06122E}
+.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.12);margin-top:18px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#3DDC84;transition:width .2s}
+#m{margin-top:10px;color:#EEF1FA}</style></head><body><div class="c">
+<h2>Wgraj firmware</h2>
+<p>Wybierz plik <code>firmware.bin</code>. Panda uruchomi się ponownie po wgraniu.</p>
+<input type="file" id="f" accept=".bin">
+<div class="b"><button onclick="go()">Wgraj</button><a href="/">Wróć do panelu</a></div>
+<div class="bar"><i id="p"></i></div><div id="m"></div>
 <script>
 function go(){const f=document.getElementById('f').files[0];if(!f)return;const x=new XMLHttpRequest();const fd=new FormData();fd.append('firmware',f,f.name);
-x.upload.onprogress=e=>{if(e.lengthComputable)document.getElementById('p').value=e.loaded/e.total*100};
+x.upload.onprogress=e=>{if(e.lengthComputable)document.getElementById('p').style.width=(e.loaded/e.total*100)+'%'};
 x.onload=()=>{document.getElementById('m').textContent=x.responseText;if(x.status==200)setTimeout(()=>location.href='/',8000)};
-x.onerror=()=>document.getElementById('m').textContent='Błąd wysyłania';x.open('POST','/update');x.send(fd)}
-</script></body></html>)HTML";
+x.onerror=()=>document.getElementById('m').textContent='Nie udało się wysłać pliku. Sprawdź połączenie i spróbuj ponownie.';x.open('POST','/update');x.send(fd)}
+</script></div></body></html>)HTML";
