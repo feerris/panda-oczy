@@ -4,7 +4,9 @@ Firmware do pandy z MakerWorld. Ma oczy kawaii z minami, panel WWW z hasłem do 
 
 ## 1. Podłączenie
 
-Oba ekrany są na wspólnej szynie SPI. Różnią się tylko pinem CS.
+![Schemat podłączenia](docs/podlaczenie.svg)
+
+Oba ekrany są na wspólnej szynie SPI. Różnią się tylko pinem CS. Lewe i prawe oko liczone patrząc na pandę.
 
 | Ekran      | ESP32-S3 Super Mini |
 |------------|---------------------|
