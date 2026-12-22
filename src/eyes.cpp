@@ -58,6 +58,11 @@ static int      lastMilestone = 0;
 static volatile int      printMinLeft = -1;
 static volatile uint32_t printInfoAt = 0;
 static volatile uint32_t filamentRGB = 0xF26B3A;
+// odliczanie do startu
+static volatile int      pendingCountdown = -1;
+static volatile uint32_t pendingCountdownMs = 0;
+static int      cdDays = 0;
+static uint32_t cdStart = 0, cdUntil = 0;
 
 // tryb świąteczny: śnieg i co jakiś czas ikona
 struct Flake { float x, y, v; uint8_t r; };
@@ -148,6 +153,7 @@ void eyesLookAt(float x, float y, uint32_t ms) {
   pendingLook = true;
 }
 void eyesRequestRotation() { pendingRotation = true; }
+void eyesShowCountdown(int d, uint32_t ms) { if (d < 0) return; eyesWake(ms + 2000); pendingCountdownMs = ms; pendingCountdown = d; }
 void eyesSetPrintInfo(int m, uint32_t rgb) { printMinLeft = m; printInfoAt = millis(); if (rgb) filamentRGB = rgb; }
 void eyesSetPower(int w, int ftp) { powerW = max(w, 0); if (ftp > 50) powerFtp = ftp; powerAt = millis(); }
 Mood eyesBaseMood() { return (Mood)baseMoodPub; }
@@ -837,6 +843,20 @@ static void drawIcon(int icon, float tm, bool right) {
       spr.fillCircle(fx2 - 4, fy2 - 17, 3, c2); spr.fillCircle(fx2 + 1, fy2 - 19, 3, c2); spr.fillCircle(fx2 + 6, fy2 - 17, 2, c2);
       break;
     }
+    case ICON_GATE: {
+      // garaż z bramą: lamele bramy powoli podnoszą się i opadają, migająca lampka ostrzegawcza
+      uint16_t wall = c565(0x5A6270), slat = c565(0xC9D1DA), slat2 = c565(0x9AA3AE), dark = c565(0x1A1E24);
+      int y0 = 70 + by;
+      spr.fillTriangle(40, y0, 200, y0, 120, y0 - 40, wall);            // dach
+      spr.fillRect(52, y0, 136, 112, wall);                              // ściany
+      spr.fillRect(66, y0 + 14, 108, 98, dark);                          // otwór bramy
+      float open = 0.5f + 0.5f * sinf(tm * 1.2f);                        // 0 = zamknięta, 1 = w połowie otwarta
+      int h = 98 - (int)(open * 45);
+      for (int yy = 0; yy < h; yy += 12) spr.fillRect(68, y0 + 14 + yy, 104, min(10, h - yy), (yy / 12) & 1 ? slat2 : slat);
+      uint16_t lamp = (fmodf(tm, 0.8f) < 0.4f) ? c565(0xFFB020) : c565(0x5A4010);
+      spr.fillCircle(120, y0 - 14, 7, lamp);
+      break;
+    }
     case ICON_OK:
     default: {
       float k = 0.92f + 0.08f * pulse;
@@ -1097,6 +1117,36 @@ static void drawPrintInfo() {
   }
 }
 
+
+// ---------- odliczanie do startu ----------
+static void drawCountdown(float tm) {
+  uint16_t face = c565(0x0B0F14);
+  spr.fillSprite(face);
+  const uint32_t cols[3] = {0x3D8FD6, 0xF0993B, 0x8BC34A};
+  int base = (int)(tm * 30) % 360;
+  for (int k = 0; k < 3; k++) {
+    int a0 = (base + k * 120 + 10) % 360, a1 = a0 + 100;
+    uint16_t col = c565(cols[k]);
+    if (a1 <= 360) spr.drawArc(CX, CY, 116, 108, a0, a1, col, face, true);
+    else { spr.drawArc(CX, CY, 116, 108, a0, 360, col, face, true); spr.drawArc(CX, CY, 116, 108, 0, a1 - 360, col, face, true); }
+  }
+  char b[8]; snprintf(b, sizeof(b), "%d", cdDays);
+  spr.setTextDatum(MC_DATUM);
+  if (cdDays == 0) {
+    spr.setTextColor(c565(0xFFD23F), face);
+    spr.drawString("DZIS", CX, CY - 8, 4);
+    spr.setTextColor(TFT_WHITE, face);
+    spr.drawString("START!", CX, CY + 26, 4);
+  } else {
+    spr.setTextColor(TFT_WHITE, face);
+    spr.drawString(b, CX, CY - 10, 7);
+    spr.setTextColor(c565(0x9DA6C7), face);
+    spr.drawString(cdDays == 1 ? "dzien do startu" : "dni do startu", CX, CY + 38, 2);
+  }
+  // trzy kropki dyscyplin
+  for (int k = 0; k < 3; k++) spr.fillCircle(CX - 24 + k * 24, CY + 66, 5, c565(cols[k]));
+}
+
 static void renderEye(bool right, Mood m, uint32_t now, float openBlink) {
   float tm = (now - moodStart) / 1000.0f;
   switch (m) {
@@ -1273,7 +1323,11 @@ void eyesLoop() {
   lastFlakeMs = now;
 
   // co ma być widać: mina albo ikona (100+)
+  if (pendingCountdown >= 0) { cdDays = pendingCountdown; pendingCountdown = -1; cdStart = now; cdUntil = now + pendingCountdownMs; }
+  bool cdActive = cdUntil && (int32_t)(now - cdUntil) < 0;
+  if (!cdActive) cdUntil = 0;
   int visual = curIcon >= 0 ? 100 + curIcon : (int)m;
+  if (cdActive && curIcon < 0) visual = 302;
   if (curIcon < 0 && printSeqStart) visual = (now - printSeqStart < 8000) ? 300 : 301;   // 300 = oko-druk, 301 = ekran z czasem
   if (firstFrame) {
     firstFrame = false;
@@ -1309,6 +1363,7 @@ void eyesLoop() {
     eyeAdjX = quirkCross(eye, now);
     if (drawVisual == 300) drawPrintEye(eye == 1, open, (now - printSeqStart) / 1000.0f);
     else if (drawVisual == 301) drawPrintInfo();
+    else if (drawVisual == 302) drawCountdown((now - cdStart) / 1000.0f);
     else if (drawVisual >= 100) drawIcon(drawVisual - 100, (now - iconStart) / 1000.0f, eye == 1);
     else renderEye(eye == 1, (Mood)drawVisual, now, open * quirkOpen(eye, now));
     if (progressPct >= 0 && drawVisual < 100) drawProgressRing(progressPct);

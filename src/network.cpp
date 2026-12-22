@@ -335,6 +335,13 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
     bool on = msg.equalsIgnoreCase("ON") || msg == "1" || msg.equalsIgnoreCase("true");
     if (on != settings.nightOn) { settings.nightOn = on; settingsSave(); }
     nightDirty = true;
+  } else if (tp == topic("odliczanie")) {
+    // {"dni":142,"sekundy":10}  albo  142
+    JsonDocument d;
+    int days = -1; float secs = 10;
+    if (!deserializeJson(d, msg) && d.is<JsonObject>()) { days = d["dni"] | -1; secs = d["sekundy"] | 10.0f; }
+    else if (msg.length() && isdigit((unsigned char)msg[0])) days = msg.toInt();
+    eyesShowCountdown(days, (uint32_t)(max(secs, 2.0f) * 1000));
   } else if (tp == topic("druk")) {
     // {"pct":63,"min":72,"kolor":"#F26B3A"}
     JsonDocument d;
@@ -418,6 +425,7 @@ static void mqttLoop() {
     mqtt.subscribe(topic("noc/set").c_str());
     mqtt.subscribe(topic("moc").c_str());
     mqtt.subscribe(topic("druk").c_str());
+    mqtt.subscribe(topic("odliczanie").c_str());
     nightDirty = true;
     xmasDirty = true;
     mqtt.subscribe(topic("update/install").c_str());
