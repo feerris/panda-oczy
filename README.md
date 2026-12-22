@@ -83,7 +83,7 @@ Na temat `panda/ikona` wyślij `drukarka`, `zmywarka`, `pralka`, `poczta`, `dzwo
 
 - `switch.panda_tryb_swiateczny`: śnieg na oczach i co kilka minut choinka albo prezent.
 - Temat `panda/postep` przyjmuje `0`–`100` (pierścień postępu wokół oka) albo `koniec` (pierścień znika). Bez nowych danych pierścień znika sam po 15 minutach.
-- Nowe ikony: `choinka`, `prezent`, `fajerwerki`, `medal`, `rower` (animowany rower szosowy), `finisher` (odznaka 140.6).
+- Nowe ikony: `choinka`, `prezent`, `fajerwerki`, `medal`, `rower` (animowany rower szosowy), `triathlon` (trzy dyscypliny na czarnym tle).
 
 ### Aktualizacje
 

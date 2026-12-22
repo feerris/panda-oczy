@@ -583,25 +583,61 @@ static void drawIcon(int icon, float tm, bool right) {
       spr.drawWideLine(px2 - 6, py2, px2 + 6, py2, 4, c565(0x2B2B2B));
       break;
     }
-    case ICON_FINISHER: {
-      // własna odznaka triathlonowa: czerwony krąg, 140.6 i FINISHER
-      float k = 0.96f + 0.04f * sinf(tm * 3);
-      uint16_t red = c565(0xD9213A), white = TFT_WHITE;
-      spr.fillCircle(CX, CY + by, 96 * k, red);
-      spr.drawCircle(CX, CY + by, 86 * k, white);
-      spr.drawCircle(CX, CY + by, 85 * k, white);
-      spr.setTextDatum(MC_DATUM);
-      spr.setTextColor(white);
-      spr.setTextSize(2);
-      spr.drawString("140.6", CX, CY - 8 + by, 4);
-      spr.setTextSize(1);
-      spr.drawString("FINISHER", CX, CY + 38 + by, 2);
-      // trzy dyscypliny: fala, koło, krok
-      spr.drawWideLine(CX - 52, CY + 60 + by, CX - 40, CY + 54 + by, 3, white);
-      spr.drawWideLine(CX - 40, CY + 54 + by, CX - 28, CY + 60 + by, 3, white);
-      spr.drawCircle(CX, CY + 58 + by, 7, white);
-      spr.drawCircle(CX, CY + 58 + by, 6, white);
-      spr.fillEllipse(CX + 40, CY + 58 + by, 10, 5, white);
+    case ICON_TRIATHLON: {
+      // trzy dyscypliny na czarnym tle: obracające się łuki i symbole pływania, roweru i biegu
+      spr.fillSprite(TFT_BLACK);
+      const uint32_t cols[3] = {0x3D8FD6, 0xF0993B, 0x8BC34A};
+      int base = (int)(tm * 35) % 360;
+      for (int k = 0; k < 3; k++) {
+        int a0 = (base + k * 120 + 12) % 360;
+        int a1 = a0 + 96;
+        uint16_t col = c565(cols[k]);
+        if (a1 <= 360) spr.drawArc(CX, CY, 114, 103, a0, a1, col, TFT_BLACK, true);
+        else {
+          spr.drawArc(CX, CY, 114, 103, a0, 360, col, TFT_BLACK, true);
+          spr.drawArc(CX, CY, 114, 103, 0, a1 - 360, col, TFT_BLACK, true);
+        }
+      }
+      // pływanie: dwie falujące linie
+      uint16_t blue = c565(cols[0]);
+      for (int row = 0; row < 2; row++) {
+        float px = 78, py = 72 + row * 16 + 6 * sinf((78 + tm * 70) / 9.0f + row);
+        for (int x = 82; x <= 162; x += 4) {
+          float y = 72 + row * 16 + 6 * sinf((x + tm * 70) / 9.0f + row);
+          spr.drawWideLine(px, py, x, y, 4, blue);
+          px = x; py = y;
+        }
+      }
+      // rower
+      uint16_t orange = c565(cols[1]);
+      float rwx = 138, fwx = 178, wy = 162, wr = 15, rot = -tm * 8;
+      for (int w = 0; w < 2; w++) {
+        float cx = w ? fwx : rwx;
+        spr.drawCircle(cx, wy, wr, orange);
+        spr.drawCircle(cx, wy, wr - 1, orange);
+        spr.drawCircle(cx, wy, wr - 2, orange);
+        for (int k = 0; k < 3; k++) {
+          float a = rot + k * PI / 3;
+          spr.drawLine(cx - cosf(a) * (wr - 3), wy - sinf(a) * (wr - 3), cx + cosf(a) * (wr - 3), wy + sinf(a) * (wr - 3), orange);
+        }
+      }
+      spr.drawWideLine(rwx, wy, 157, wy, 3, orange);
+      spr.drawWideLine(rwx, wy, 152, 142, 3, orange);
+      spr.drawWideLine(152, 142, 157, wy, 3, orange);
+      spr.drawWideLine(152, 142, 172, 142, 3, orange);
+      spr.drawWideLine(172, 142, fwx, wy, 3, orange);
+      spr.drawWideLine(146, 136, 158, 136, 4, orange);   // siodło
+      spr.drawWideLine(172, 142, 180, 137, 3, orange);   // kierownica
+      // bieg: dwa ślady stóp w rytmie kroku
+      uint16_t green = c565(cols[2]);
+      bool step = fmodf(tm * 2.2f, 2.0f) < 1.0f;
+      float fx1 = 74, fy1 = 172, fx2 = 96, fy2 = 146;
+      uint16_t c1 = step ? green : c565(mixRGB(cols[2], 0x000000, 0.55f));
+      uint16_t c2 = step ? c565(mixRGB(cols[2], 0x000000, 0.55f)) : green;
+      spr.fillEllipse(fx1, fy1, 7, 12, c1);
+      spr.fillCircle(fx1 - 4, fy1 - 17, 3, c1); spr.fillCircle(fx1 + 1, fy1 - 19, 3, c1); spr.fillCircle(fx1 + 6, fy1 - 17, 2, c1);
+      spr.fillEllipse(fx2, fy2, 7, 12, c2);
+      spr.fillCircle(fx2 - 4, fy2 - 17, 3, c2); spr.fillCircle(fx2 + 1, fy2 - 19, 3, c2); spr.fillCircle(fx2 + 6, fy2 - 17, 2, c2);
       break;
     }
     case ICON_OK:
