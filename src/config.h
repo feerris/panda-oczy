@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.7.1"
+#define FW_VERSION "1.7.2"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
@@ -83,6 +83,7 @@ struct Settings {
   bool     nightOn     = true;  // tryb nocny: ekrany gasną w podanych godzinach
   uint8_t  nightFrom   = 23;
   uint8_t  nightTo     = 6;
+  bool     spiFast     = false; // SPI 80 MHz zamiast 40 MHz (szybciej, ale wymaga krótkich, pewnych połączeń)
   bool     autoUpdate  = true;  // nowa wersja instaluje się sama około 3:00
   bool     touchOn     = true;  // głaskanie: czujnik dotyku (taśma miedziana na PIN_TOUCH)
   uint8_t  touchSens   = 60;    // czułość 0..100

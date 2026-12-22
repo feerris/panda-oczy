@@ -156,7 +156,12 @@ void eyesBegin() {
   deselect();
 
   spr.setColorDepth(16);
+  spr.setAttribute(PSRAM_ENABLE, false);   // bufor w szybkim wewnętrznym RAM, nie w PSRAM (ok. 2x szybciej)
   if (!spr.createSprite(W, H)) {
+    Serial.println("[oczy] Brak wewnętrznego RAM na bufor, używam PSRAM");
+    spr.setAttribute(PSRAM_ENABLE, true);
+  }
+  if (!spr.created() && !spr.createSprite(W, H)) {
     Serial.println("[oczy] Brak pamięci na 16-bit sprite, przechodzę na 8-bit");
     spr.setColorDepth(8);
     spr.createSprite(W, H);
@@ -1181,14 +1186,18 @@ void eyesLoop() {
     }
   }
 
-  for (int eye = 0; eye < 2; eye++) {
+  // Gdy oba oczy wyglądają tak samo, rysujemy raz i wysyłamy do obu ekranów naraz (2x mniej danych po SPI).
+  bool sym = (drawVisual >= 100) ||
+             (drawVisual != MOOD_ANGRY && drawVisual != MOOD_SAD && drawVisual != MOOD_STARS && drawVisual != MOOD_SLEEP);
+  if (quirk == Q_WINK || quirk == Q_CROSS) sym = false;
+  for (int eye = 0; eye < (sym ? 1 : 2); eye++) {
     eyeAdjX = quirkCross(eye, now);
     if (drawVisual >= 100) drawIcon(drawVisual - 100, (now - iconStart) / 1000.0f, eye == 1);
     else renderEye(eye == 1, (Mood)drawVisual, now, open * quirkOpen(eye, now));
     if (progressPct >= 0 && drawVisual < 100) drawProgressRing(progressPct);
     if (settings.xmas && drawVisual != 100 + ICON_FIREWORKS) drawSnow(eye, dtSnow);
     if (curtain > 0.01f) drawLids(eye == 1, CX, CY, (1.0f - curtain) * 135, 0, c565(settings.bgColor));
-    selectEye(eye);
+    selectEye(sym ? 2 : eye);
     spr.pushSprite(0, 0);
     deselect();
   }

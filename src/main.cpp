@@ -15,6 +15,7 @@
 volatile uint32_t touchRaw = 0, touchBase = 0, touchThr = 0;
 volatile bool touchActive = false;
 volatile float fpsNow = 0;
+uint32_t panda_spi_hz = 40000000;
 
 static uint32_t btnDown = 0;
 static bool btnLongDone = false;
@@ -106,6 +107,7 @@ void setup() {
   randomSeed(esp_random());
 
   settingsLoad();
+  panda_spi_hz = settings.spiFast ? 80000000 : 40000000;
   eyesBegin();
   netBegin();
 }

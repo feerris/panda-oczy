@@ -501,6 +501,7 @@ static void sendState() {
   c["nightTo"] = settings.nightTo;
   c["touchOn"] = settings.touchOn;
   c["autoUpdate"] = settings.autoUpdate;
+  c["spiFast"] = settings.spiFast;
   d["fps"] = (int)(fpsNow + 0.5f);
   c["touchSens"] = settings.touchSens;
   d["noc"] = eyesAsleep();
@@ -567,6 +568,8 @@ static void handleConfig() {
   if (d["nightFrom"].is<int>())  settings.nightFrom = clampU8(d["nightFrom"], 0, 23);
   if (d["nightTo"].is<int>())    settings.nightTo = clampU8(d["nightTo"], 0, 23);
   if (d["autoUpdate"].is<bool>()) settings.autoUpdate = d["autoUpdate"];
+  bool spiChanged = false;
+  if (d["spiFast"].is<bool>() && (bool)d["spiFast"] != settings.spiFast) { settings.spiFast = d["spiFast"]; spiChanged = true; }
   if (d["touchOn"].is<bool>())   settings.touchOn = d["touchOn"];
   if (d["touchSens"].is<int>())  settings.touchSens = clampU8(d["touchSens"], 0, 100);
   bool rot = false;
@@ -605,6 +608,7 @@ static void handleConfig() {
 
   server.send(200, "application/json", hostChanged ? "{\"ok\":true,\"restart\":true}" : "{\"ok\":true}");
   if (hostChanged && d["save"] == true) scheduleRestart(800);
+  if (spiChanged) { settingsSave(); scheduleRestart(800); }   // szybkość SPI działa od startu
 }
 
 static void handleMood() {

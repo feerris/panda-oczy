@@ -167,6 +167,7 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 <section><h2>Ekrany</h2><p class="sub">Ustawienia wyświetlaczy i startu.</p><div class="card group">
 <div class="row"><label for="o-l">Obrót lewego oka</label><select id="o-l" data-k="rotLeft"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
 <div class="row"><label for="o-r">Obrót prawego oka</label><select id="o-r" data-k="rotRight"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
+<div class="row"><label for="s-spi">Szybki tryb ekranów (80 MHz)</label><input type="checkbox" class="sw" id="s-spi" data-k="spiFast"></div>
 <div class="row"><label for="o-m">Mina po włączeniu</label><select id="o-m" data-k="defaultMood"></select></div>
 <div class="row"><label for="s-xm">Tryb świąteczny</label><input type="checkbox" class="sw" id="s-xm" data-k="xmas"></div>
 <div class="row"><label for="s-bl">Rumieńce przy uśmiechu</label><input type="checkbox" class="sw" id="s-bl" data-k="blush"></div>
@@ -294,6 +295,7 @@ function showV(el){const v=el.parentNode.querySelector('.v');if(v&&el.type==='ra
 function val(el){if(el.type==='checkbox')return el.checked;if(el.type==='range'||el.dataset.n||el.dataset.k.startsWith('rot'))return parseInt(el.value);return el.value}
 function setDirty(d){dirty=d;$('#savebar').classList.toggle('show',d&&$('#t-wyglad').classList.contains('on'))}
 $$('[data-k]').forEach(el=>el.addEventListener('input',()=>{showV(el);const k=el.dataset.k,v=val(el);S.cfg[k]=v;renderFace();if(['iris','pupil','bg','heart','star','irisSize','pupilSize','blush'].includes(k)){renderMoods();renderStyles()}
+if(k==='spiFast'){if(!ask(v?'Włączyć szybki tryb ekranów? Panda uruchomi się ponownie. Jeśli obraz będzie zniekształcony, wyłącz go z powrotem.':'Wrócić do zwykłej szybkości? Panda uruchomi się ponownie.')){el.checked=!v;return}post('/api/config',{spiFast:v});toast('Panda uruchamia się ponownie');setTimeout(load,6000);return}
 if(k==='autoUpdate'){post('/api/config',{autoUpdate:v,save:true});toast(v?'Automatyczne aktualizacje włączone':'Automatyczne aktualizacje wyłączone');return}
 setDirty(true);clearTimeout(tmr);tmr=setTimeout(()=>post('/api/config',{[k]:v}),120)}));
 async function save(){const b={save:true};$$('[data-k]').forEach(el=>b[el.dataset.k]=val(el));await post('/api/config',b);setDirty(false);toast('Zapisano')}
