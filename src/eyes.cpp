@@ -605,7 +605,7 @@ static void renderEye(bool right, Mood m, uint32_t now, float openBlink) {
       break;
     }
     case MOOD_ANGRY: {
-      uint32_t col = mixRGB(settings.irisColor, 0xD01010, 0.55f);
+      uint32_t col = 0xE3241B;   // zła mina: zawsze czerwone oczy, niezależnie od koloru tęczówki
       float shake = sinf(tm * 40) * 1.5f;
       drawRoundEye(right, min(openBlink, 0.8f), 0.95f, 0.85f, col, 0.55f, shake, 4);
       break;

@@ -188,7 +188,7 @@ else if(mood==='spi'){s+=`<path d="M22 46 Q50 82 78 46" stroke="${ir}" stroke-wi
 else if(mood==='serduszka'){s+=`<path d="M50 80 C18 58 20 28 37 28 C45 28 50 34 50 39 C50 34 55 28 63 28 C80 28 82 58 50 80Z" fill="${c.heart}"/>`}
 else if(mood==='gwiazdki'){let p=[];for(let i=0;i<10;i++){const r=i%2?17:40,a=-Math.PI/2+i*Math.PI/5;p.push((50+Math.cos(a)*r).toFixed(1)+','+(52+Math.sin(a)*r).toFixed(1))}s+=`<polygon points="${p.join(' ')}" fill="${c.star}"/>`}
 else{
-let col=mood==='zla'?mix(ir,'#D01010',.55):ir;
+let col=mood==='zla'?'#E3241B':ir;
 let R=c.irisSize/120*44,P=c.pupilSize/120*44*({zdziwiona:.42,smutna:1.1,zla:.85}[mood]||1);if(P>R-3)P=R-3;
 const dk=mix(col,'#000000',.45),pu=c.pupil;
 if(style==='kot'){s+=`<circle cx="50" cy="50" r="${R}" fill="${dk}"/><circle cx="50" cy="50" r="${R-3}" fill="${col}"/><circle cx="50" cy="50" r="${R*.55}" fill="${mix(col,'#FFE070',.45)}"/><ellipse cx="50" cy="50" rx="${Math.max(1.5,P*.36)}" ry="${R*.86}" fill="${pu}"/><circle cx="${50-R*.4}" cy="${50-R*.42}" r="${R*.13}" fill="#fff"/>`}
