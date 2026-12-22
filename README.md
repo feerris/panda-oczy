@@ -64,7 +64,7 @@ Potrzebujesz brokera MQTT, np. dodatku **Mosquitto broker** w HA, oraz integracj
 Panda sama doda się jako urządzenie **Panda** z encjami:
 
 - `select.panda_mina`: mina na stałe,
-- `select.panda_styl`: styl oczu (`kawaii`, `kot`, `robot`, `smok`),
+- `select.panda_styl_oczu`: styl oczu (`kawaii`, `kot`, `robot`, `smok`),
 - `button.panda_mrugnij`: mrugnięcie,
 - `button.panda_oczko`: puszczenie oczka,
 - `sensor.panda_widoczna_mina`: aktualnie widoczna mina, łącznie z chwilowymi.
