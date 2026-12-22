@@ -862,13 +862,14 @@ static void drawIcon(int icon, float tm, bool right) {
       uint32_t base = 0xE0A458;                                           // ciepły złoty, jak sierść goldena
       uint16_t c = c565(base);
       float k = 1.0f + 0.05f * sinf(tm * 4);
-      spr.fillEllipse(CX, CY + 30 + by, 48 * k, 40 * k, c);
-      spr.fillCircle(CX - 30, CY + 6 + by, 24 * k, c);
-      spr.fillCircle(CX + 30, CY + 6 + by, 24 * k, c);
-      const float tx[4] = {-58, -22, 22, 58}, ty[4] = {-30, -56, -56, -30};
+      spr.fillEllipse(CX, CY + 38 + by, 52 * k, 34 * k, c);           // poduszka: trzy płaty
+      spr.fillEllipse(CX, CY + 20 + by, 32 * k, 30 * k, c);
+      spr.fillEllipse(CX - 30, CY + 44 + by, 24 * k, 22 * k, c);
+      spr.fillEllipse(CX + 30, CY + 44 + by, 24 * k, 22 * k, c);
+      const float tx[4] = {-62, -24, 24, 62}, ty[4] = {-14, -46, -46, -14};
       for (int i = 0; i < 4; i++) {
         float st = 1.0f + 0.12f * max(0.0f, sinf(tm * 5 - i * 0.9f));
-        spr.fillEllipse(CX + tx[i], CY + ty[i] + by, 19 * st, 23 * st, c);
+        spr.fillEllipse(CX + tx[i], CY + ty[i] + by, 18 * st, 23 * st, c);
       }
       break;
     }
