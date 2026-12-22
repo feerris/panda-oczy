@@ -46,13 +46,11 @@ int styleFromId(const char* id) {
   return -1;
 }
 
-void applyStylePalette(uint8_t style) {
-  switch (style) {
-    case STYLE_CAT:    settings.irisColor = 0x9BC53D; break;  // zielono-żółty
-    case STYLE_ROBOT:  settings.irisColor = 0x00D8FF; break;  // cyjan
-    case STYLE_DRAGON: settings.irisColor = 0xFF6A00; break;  // pomarańcz
-    default:           settings.irisColor = 0x6B3E1F; break;  // brąz
-  }
+void switchStyle(uint8_t style) {
+  if (style >= STYLE_COUNT) return;
+  settings.styleIris[settings.eyeStyle] = settings.irisColor;  // zapamiętaj kolor obecnego stylu
+  settings.eyeStyle = style;
+  settings.irisColor = settings.styleIris[style];              // przywróć kolor nowego stylu
 }
 
 int moodFromId(const char* id) {
@@ -91,6 +89,11 @@ void settingsLoad() {
   settings.blush       = prefs.getBool("blush",   settings.blush);
   settings.quirks      = prefs.getUChar("quirk",  settings.quirks);
   settings.xmas        = prefs.getBool("xmas",    settings.xmas);
+  for (int i = 0; i < STYLE_COUNT; i++) {
+    char k[8]; snprintf(k, sizeof(k), "sIris%d", i);
+    settings.styleIris[i] = prefs.getUInt(k, settings.styleIris[i]);
+  }
+  settings.styleIris[settings.eyeStyle] = settings.irisColor;
   loadStr("host",  settings.hostname,  sizeof(settings.hostname));
   loadStr("ppass", settings.panelPass, sizeof(settings.panelPass));
   loadStr("mHost", settings.mqttHost,  sizeof(settings.mqttHost));
@@ -124,6 +127,11 @@ void settingsSave() {
   prefs.putBool("blush",  settings.blush);
   prefs.putUChar("quirk", settings.quirks);
   prefs.putBool("xmas",   settings.xmas);
+  settings.styleIris[settings.eyeStyle] = settings.irisColor;
+  for (int i = 0; i < STYLE_COUNT; i++) {
+    char k[8]; snprintf(k, sizeof(k), "sIris%d", i);
+    prefs.putUInt(k, settings.styleIris[i]);
+  }
   prefs.putString("host",  settings.hostname);
   prefs.putString("ppass", settings.panelPass);
   prefs.putString("mHost", settings.mqttHost);

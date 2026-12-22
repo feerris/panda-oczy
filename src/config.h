@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.5.0"
+#define FW_VERSION "1.5.1"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
@@ -34,7 +34,7 @@ enum EyeStyle : uint8_t {
 extern const char* const STYLE_IDS[STYLE_COUNT];
 extern const char* const STYLE_NAMES[STYLE_COUNT];
 int styleFromId(const char* id);           // -1 gdy nieznany
-void applyStylePalette(uint8_t style);     // ustawia domyślny kolor tęczówki dla stylu
+void switchStyle(uint8_t style);           // zmienia styl: zapamiętuje kolor obecnego i wczytuje kolor nowego
 
 // Ikony zdarzeń pokazywane zamiast oczu
 enum EventIcon : uint8_t {
@@ -75,6 +75,7 @@ struct Settings {
   bool     blush       = true; // rumieńce przy szczęśliwej minie
   uint8_t  quirks      = 50;   // charakter: jak często wybryki (0 = wyłączone)
   bool     xmas        = false; // tryb świąteczny: śnieg i świąteczne ikony
+  uint32_t styleIris[STYLE_COUNT] = {0x6B3E1F, 0x9BC53D, 0x00D8FF, 0xFF6A00}; // zapamiętany kolor tęczówki każdego stylu
 
   // --- sieć ---
   char     hostname[32]  = "panda";

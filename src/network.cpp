@@ -285,8 +285,7 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
   } else if (tp == topic("styl/set")) {
     int s = styleFromId(msg.c_str());
     if (s >= 0 && s != settings.eyeStyle) {
-      settings.eyeStyle = s;
-      applyStylePalette(s);
+      switchStyle(s);
       settingsSave();
     }
     styleDirty = true;
@@ -429,6 +428,7 @@ static void sendState() {
   c["bg"] = colorToHex(settings.bgColor);
   c["heart"] = colorToHex(settings.heartColor);
   c["star"] = colorToHex(settings.starColor);
+  { JsonArray si = c["styleIris"].to<JsonArray>(); settings.styleIris[settings.eyeStyle] = settings.irisColor; for (int i = 0; i < STYLE_COUNT; i++) si.add(colorToHex(settings.styleIris[i])); }
   c["irisSize"] = settings.irisSize;
   c["pupilSize"] = settings.pupilSize;
   c["blinkEvery"] = settings.blinkEvery;
@@ -482,8 +482,7 @@ static void handleConfig() {
   if (d["style"].is<const char*>()) {
     int s = styleFromId(d["style"]);
     if (s >= 0 && s != settings.eyeStyle) {
-      settings.eyeStyle = s;
-      applyStylePalette(s);   // domyślny kolor dla stylu (można potem zmienić)
+      switchStyle(s);         // każdy styl pamięta swój kolor tęczówki
       styleDirty = true;
     }
   }
