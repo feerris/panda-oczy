@@ -1,5 +1,6 @@
 #include "eyes.h"
 #include <TFT_eSPI.h>
+#include <time.h>
 
 #ifndef PIN_CS_LEFT
 #define PIN_CS_LEFT 10
@@ -52,7 +53,11 @@ static uint32_t iconStart = 0, iconUntil = 0;
 static volatile int      pendingProgress = -2;   // -2 = brak zmiany
 static int      progressPct = -1;
 static uint32_t progressUntil = 0;
-static uint32_t nextPrintIcon = 0;   // podczas druku co 5 min ikona drukarki z procentem
+static uint32_t nextPrintShow = 0, printSeqStart = 0;
+static int      lastMilestone = 0;
+static volatile int      printMinLeft = -1;
+static volatile uint32_t printInfoAt = 0;
+static volatile uint32_t filamentRGB = 0xF26B3A;
 
 // tryb świąteczny: śnieg i co jakiś czas ikona
 struct Flake { float x, y, v; uint8_t r; };
@@ -143,6 +148,7 @@ void eyesLookAt(float x, float y, uint32_t ms) {
   pendingLook = true;
 }
 void eyesRequestRotation() { pendingRotation = true; }
+void eyesSetPrintInfo(int m, uint32_t rgb) { printMinLeft = m; printInfoAt = millis(); if (rgb) filamentRGB = rgb; }
 void eyesSetPower(int w, int ftp) { powerW = max(w, 0); if (ftp > 50) powerFtp = ftp; powerAt = millis(); }
 Mood eyesBaseMood() { return (Mood)baseMoodPub; }
 Mood eyesCurrentMood() { return (Mood)curMoodPub; }
@@ -1007,6 +1013,90 @@ static float quirkCross(int eye, uint32_t now) {
   return (eye == 0 ? 0.6f : -0.6f) * e;
 }
 
+
+// ---------- druk: oko zapełnia się warstwami filamentu ----------
+static void drawPrintEye(bool right, float open, float tm) {
+  uint16_t bg = c565(settings.bgColor);
+  spr.fillSprite(bg);
+  float amount = settings.lookAmount;
+  float maxOff = 8 + amount * 0.28f;
+  float cx = CX + lookX * maxOff, cy = CY + lookY * maxOff;
+  int R = settings.irisSize;
+  spr.fillCircle(cx, cy, R, c565(0x2A2E36));
+  int Ri = R - 5;
+  float p = constrain(progressPct, 0, 100) / 100.0f;
+  float lvl = cy + Ri - 2 * Ri * p;
+  uint16_t c1 = c565(filamentRGB), c2 = c565(mixRGB(filamentRGB, 0x000000, 0.2f));
+  for (int y = max((int)lvl, (int)(cy - Ri)); y <= cy + Ri; y++) {
+    float dy = y - cy;
+    float hw = sqrtf(max(0.0f, Ri * Ri - dy * dy));
+    int band = (int)((cy + Ri - y) / 6) & 1;
+    spr.drawFastHLine(cx - hw, y, 2 * hw, band ? c2 : c1);
+  }
+  // dysza jeździ po ostatniej warstwie
+  float dyl = lvl - cy;
+  float hwl = sqrtf(max(0.0f, Ri * Ri - dyl * dyl));
+  float nx = cx + sinf(tm * 1.7f) * hwl * 0.7f;
+  spr.fillTriangle(nx - 7, lvl - 14, nx + 7, lvl - 14, nx, lvl - 3, c565(0xE8ECF0));
+  spr.fillCircle(nx, lvl - 1, 3, c565(mixRGB(0xFFD28A, filamentRGB, 0.3f + 0.3f * sinf(tm * 9))));
+  // źrenica z procentem
+  int pr = max(22, R * 3 / 10);
+  spr.fillCircle(cx, cy, pr, c565(settings.pupilColor));
+  spr.fillCircle(cx - R * 0.4f, cy - R * 0.44f, max(6, R / 9), TFT_WHITE);
+  char b[8]; snprintf(b, sizeof(b), "%d%%", progressPct);
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextColor(TFT_WHITE);
+  spr.drawString(b, cx, cy + 1, pr >= 28 ? 4 : 2);
+  if (open < 0.999f) drawLids(right, cx, cy, (R + 14) * max(open, 0.0f), 0, bg);
+}
+
+// ---------- druk: ekran z procentem i czasem do końca ----------
+static void drawPrintInfo() {
+  uint16_t face = c565(0x0B0F14);
+  spr.fillSprite(face);
+  float p = constrain(progressPct, 0, 100) / 100.0f;
+  uint16_t fil = c565(filamentRGB), track = c565(0x262B33);
+  spr.drawArc(CX, CY, 116, 106, 0, 360, track, face, true);
+  int a1 = 180 + (int)(360 * p);                       // drawArc: 0° na dole, 180° na górze
+  if (p > 0.005f) {
+    if (a1 <= 360) spr.drawArc(CX, CY, 116, 106, 180, a1, fil, face, true);
+    else { spr.drawArc(CX, CY, 116, 106, 180, 360, fil, face, true); spr.drawArc(CX, CY, 116, 106, 0, a1 - 360, fil, face, true); }
+  }
+  // mała drukarka
+  uint16_t mut = c565(0x9DA6C7);
+  spr.drawRoundRect(104, 46, 32, 26, 4, mut);
+  spr.drawRoundRect(105, 47, 30, 24, 3, mut);
+  spr.drawFastHLine(108, 54, 24, mut);
+  spr.fillTriangle(117, 56, 123, 56, 120, 61, fil);
+  spr.fillRect(113, 65, 14, 3, fil);
+  // procent: cyfry 7-segmentowe + znak %
+  char b[8]; snprintf(b, sizeof(b), "%d", progressPct);
+  spr.setTextColor(TFT_WHITE, face);
+  spr.setTextDatum(MR_DATUM);
+  spr.drawString(b, CX + 18, 116, 7);
+  spr.setTextDatum(ML_DATUM);
+  spr.drawString("%", CX + 22, 128, 4);
+  // czas do końca
+  int left = printMinLeft;
+  if (left >= 0 && printInfoAt) left = max(0, left - (int)((millis() - printInfoAt) / 60000));
+  spr.setTextDatum(MC_DATUM);
+  if (left >= 0) {
+    char t[32];
+    if (left >= 60) snprintf(t, sizeof(t), "jeszcze %d h %d min", left / 60, left % 60);
+    else snprintf(t, sizeof(t), "jeszcze %d min", left);
+    spr.setTextColor(mut, face);
+    spr.drawString(t, CX, 166, 2);
+    struct tm tmv;
+    if (getLocalTime(&tmv, 0)) {
+      time_t end = time(nullptr) + left * 60;
+      localtime_r(&end, &tmv);
+      snprintf(t, sizeof(t), "koniec ok. %02d:%02d", tmv.tm_hour, tmv.tm_min);
+      spr.setTextColor(c565(0x6C759A), face);
+      spr.drawString(t, CX, 188, 2);
+    }
+  }
+}
+
 static void renderEye(bool right, Mood m, uint32_t now, float openBlink) {
   float tm = (now - moodStart) / 1000.0f;
   switch (m) {
@@ -1152,17 +1242,22 @@ void eyesLoop() {
     progressUntil = now + 15UL * 60UL * 1000UL;   // bez nowych danych przez 15 min pierścień znika
   }
   if (progressPct >= 0 && (int32_t)(now - progressUntil) >= 0) progressPct = -1;
+  // podczas druku: co 5 min (i przy 25/50/75%) na 12 s oko "drukuje się", potem ekran z czasem do końca
   if (progressPct >= 0 && progressPct < 100) {
-    if (nextPrintIcon == 0) nextPrintIcon = now + 20000;          // pierwszy raz 20 s po starcie druku
-    else if (curIcon < 0 && (int32_t)(now - nextPrintIcon) >= 0) {
-      curIcon = ICON_PRINTER;
-      iconStart = now;
-      iconUntil = now + 8000;
-      nextPrintIcon = now + 5UL * 60UL * 1000UL;
+    int ms = progressPct >= 75 ? 75 : progressPct >= 50 ? 50 : progressPct >= 25 ? 25 : 0;
+    if (nextPrintShow == 0) { nextPrintShow = now + 20000; lastMilestone = ms; }
+    bool milestone = ms > lastMilestone;
+    if (!printSeqStart && curIcon < 0 && !tempActive &&
+        (milestone || (int32_t)(now - nextPrintShow) >= 0)) {
+      printSeqStart = now;
+      lastMilestone = ms;
+      nextPrintShow = now + 5UL * 60UL * 1000UL;
     }
   } else {
-    nextPrintIcon = 0;
+    nextPrintShow = 0;
+    printSeqStart = 0;
   }
+  if (printSeqStart && (curIcon >= 0 || now - printSeqStart > 12000)) printSeqStart = 0;
 
   if (settings.xmas && curIcon < 0 && m == MOOD_NORMAL) {
     if (nextXmasIcon == 0) nextXmasIcon = now + 60000;
@@ -1179,6 +1274,7 @@ void eyesLoop() {
 
   // co ma być widać: mina albo ikona (100+)
   int visual = curIcon >= 0 ? 100 + curIcon : (int)m;
+  if (curIcon < 0 && printSeqStart) visual = (now - printSeqStart < 8000) ? 300 : 301;   // 300 = oko-druk, 301 = ekran z czasem
   if (firstFrame) {
     firstFrame = false;
     lastVisual = visual;
@@ -1211,10 +1307,12 @@ void eyesLoop() {
   if (quirk == Q_WINK || quirk == Q_CROSS) sym = false;
   for (int eye = 0; eye < (sym ? 1 : 2); eye++) {
     eyeAdjX = quirkCross(eye, now);
-    if (drawVisual >= 100) drawIcon(drawVisual - 100, (now - iconStart) / 1000.0f, eye == 1);
+    if (drawVisual == 300) drawPrintEye(eye == 1, open, (now - printSeqStart) / 1000.0f);
+    else if (drawVisual == 301) drawPrintInfo();
+    else if (drawVisual >= 100) drawIcon(drawVisual - 100, (now - iconStart) / 1000.0f, eye == 1);
     else renderEye(eye == 1, (Mood)drawVisual, now, open * quirkOpen(eye, now));
     if (progressPct >= 0 && drawVisual < 100) drawProgressRing(progressPct);
-    if (settings.xmas && drawVisual != 100 + ICON_FIREWORKS) drawSnow(eye, dtSnow);
+    if (settings.xmas && drawVisual != 100 + ICON_FIREWORKS && drawVisual < 300) drawSnow(eye, dtSnow);
     if (curtain > 0.01f) drawLids(eye == 1, CX, CY, (1.0f - curtain) * 135, 0, c565(settings.bgColor));
     selectEye(sym ? 2 : eye);
     spr.pushSprite(0, 0);

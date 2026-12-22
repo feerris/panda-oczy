@@ -335,6 +335,15 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
     bool on = msg.equalsIgnoreCase("ON") || msg == "1" || msg.equalsIgnoreCase("true");
     if (on != settings.nightOn) { settings.nightOn = on; settingsSave(); }
     nightDirty = true;
+  } else if (tp == topic("druk")) {
+    // {"pct":63,"min":72,"kolor":"#F26B3A"}
+    JsonDocument d;
+    if (!deserializeJson(d, msg) && d.is<JsonObject>()) {
+      uint32_t col = 0;
+      if (d["kolor"].is<const char*>()) hexToColor(d["kolor"], col);
+      if (d["pct"].is<int>()) eyesSetProgress(d["pct"]);
+      eyesSetPrintInfo(d["min"] | -1, col);
+    }
   } else if (tp == topic("moc")) {
     // 245  albo  {"w":245,"ftp":260}
     JsonDocument d;
@@ -408,6 +417,7 @@ static void mqttLoop() {
     mqtt.subscribe(topic("postep").c_str());
     mqtt.subscribe(topic("noc/set").c_str());
     mqtt.subscribe(topic("moc").c_str());
+    mqtt.subscribe(topic("druk").c_str());
     nightDirty = true;
     xmasDirty = true;
     mqtt.subscribe(topic("update/install").c_str());
