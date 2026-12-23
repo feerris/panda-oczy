@@ -2,6 +2,7 @@
 #include "config.h"
 #include "eyes.h"
 #include "webpage.h"
+#include "icons.h"
 
 #include <WiFi.h>
 #include <WiFiManager.h>
@@ -609,6 +610,20 @@ static void setupRoutes() {
     if (!checkAuth()) return;
     server.sendHeader("Cache-Control", "no-store");
     server.send_P(200, "text/html; charset=utf-8", INDEX_HTML);
+  });
+  // ikony i manifest bez hasła: iPhone pobiera je bez logowania przy dodawaniu do ekranu początkowego
+  auto sendPng = [](const uint8_t* data, size_t len) {
+    server.sendHeader("Cache-Control", "public, max-age=604800");
+    server.send_P(200, "image/png", (const char*)data, len);
+  };
+  server.on("/apple-touch-icon.png", HTTP_GET, [sendPng]() { sendPng(ICON_180, ICON_180_LEN); });
+  server.on("/apple-touch-icon-precomposed.png", HTTP_GET, [sendPng]() { sendPng(ICON_180, ICON_180_LEN); });
+  server.on("/icon-192.png", HTTP_GET, [sendPng]() { sendPng(ICON_192, ICON_192_LEN); });
+  server.on("/icon-512.png", HTTP_GET, [sendPng]() { sendPng(ICON_512, ICON_512_LEN); });
+  server.on("/favicon.ico", HTTP_GET, [sendPng]() { sendPng(ICON_192, ICON_192_LEN); });
+  server.on("/manifest.webmanifest", HTTP_GET, []() {
+    server.sendHeader("Cache-Control", "public, max-age=86400");
+    server.send_P(200, "application/manifest+json", MANIFEST_JSON);
   });
   server.on("/api/state", HTTP_GET, []() { if (checkAuth()) sendState(); });
   server.on("/api/config", HTTP_POST, handleConfig);

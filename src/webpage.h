@@ -4,23 +4,27 @@
 static const char INDEX_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="pl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Panda">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Panda"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0E1A45">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" type="image/png" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest">
 <title>Panda</title>
 <style>
 :root{--bg1:#0E1A45;--bg2:#2A1A5E;--glass:rgba(255,255,255,.055);--glass2:rgba(255,255,255,.09);--edge:rgba(255,255,255,.10);
 --ink:#EEF1FA;--mut:#9DA6C7;--dim:#6C759A;--acc:#5AA9FF;--ok:#3DDC84;--bad:#FF6B6B;--warn:#FFC857;
 --f:-apple-system,"SF Pro Display",system-ui,"Segoe UI",sans-serif;--m:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{background:var(--bg1)}
-body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 var(--f)}
+html{background:var(--bg1);-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 var(--f);overscroll-behavior-y:none}
+body::after{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--bg1);z-index:8}
+button,label,.pill{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(1200px 700px at 85% 110%,#4B2386 0,transparent 60%),radial-gradient(900px 600px at 0% 0%,#14296B 0,transparent 55%),linear-gradient(160deg,var(--bg1),var(--bg2))}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.wrap{max-width:1180px;margin:0 auto;padding:18px 16px calc(90px + env(safe-area-inset-bottom))}
+.wrap{max-width:1180px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.logo{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--edge)}
+.logo{cursor:pointer;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:var(--glass2);border:1px solid var(--edge)}
 .brand b{display:block;font-size:19px;letter-spacing:.32em;font-weight:700}
 .brand span{display:block;font-size:11px;letter-spacing:.38em;color:var(--mut)}
 .hdr-r{margin-left:auto;display:flex;align-items:center;gap:14px}
@@ -50,7 +54,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .mono{font-family:var(--m);font-size:12px;color:var(--mut)}
 .upd{margin-top:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;border-color:rgba(90,169,255,.45);background:rgba(90,169,255,.12)}
 .upd[hidden],.pill[hidden]{display:none}.upd p{margin:0;flex:1}
-.tabs{display:flex;gap:8px;margin-bottom:0;position:sticky;top:0;z-index:3;padding:10px 0;overflow-x:auto}
+.tabs{display:flex;gap:8px;margin-bottom:0;position:sticky;top:env(safe-area-inset-top);z-index:3;padding:10px 0;overflow-x:auto}
 .tabs button{border:1px solid var(--edge);background:var(--glass);border-radius:999px;padding:9px 18px;font-weight:600;color:var(--ink);white-space:nowrap;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tabs button span{color:var(--mut);font-weight:500;margin-left:6px;font-size:13px}
 .tabs button.on{background:rgba(90,169,255,.18);border-color:rgba(90,169,255,.6)}
@@ -102,14 +106,14 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 .savebar span{flex:1}
 .savebar button{border:0;border-radius:11px;padding:8px 14px;font-weight:600;background:transparent}
 .savebar button.pri{background:var(--acc);color:#06122E}
-#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-90px);background:rgba(20,26,60,.95);border:1px solid var(--edge);padding:10px 18px;border-radius:999px;font-size:14px;transition:transform .2s;z-index:9}
+#toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-90px);background:rgba(20,26,60,.95);border:1px solid var(--edge);padding:10px 18px;border-radius:999px;font-size:14px;transition:transform .2s;z-index:9}
 #toast.v{transform:translate(-50%,0)}
 @media(max-width:520px){.eye{width:112px;height:112px}.clock{display:none}.styles{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div class="wrap">
 <header>
-<div class="logo" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="14" r="10" fill="none" stroke="#5AA9FF" stroke-width="2"/><circle cx="5" cy="5" r="3.2" fill="#5AA9FF"/><circle cx="21" cy="5" r="3.2" fill="#5AA9FF"/><ellipse cx="9" cy="13" rx="2.4" ry="3" fill="#EEF1FA"/><ellipse cx="17" cy="13" rx="2.4" ry="3" fill="#EEF1FA"/></svg></div>
+<div class="logo" role="button" aria-label="Odśwież" onclick="load();toast('Odświeżono')"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="14" r="10" fill="none" stroke="#5AA9FF" stroke-width="2"/><circle cx="5" cy="5" r="3.2" fill="#5AA9FF"/><circle cx="21" cy="5" r="3.2" fill="#5AA9FF"/><ellipse cx="9" cy="13" rx="2.4" ry="3" fill="#EEF1FA"/><ellipse cx="17" cy="13" rx="2.4" ry="3" fill="#EEF1FA"/></svg></div>
 <div class="brand"><b>PANDA</b><span>OCZY</span></div>
 <div class="hdr-r"><span class="pill"><i class="dot" id="dOn"></i><span id="tOn">łączenie</span></span><div class="clock"><b id="clk">--:--</b><span id="dte"></span></div></div>
 </header>
