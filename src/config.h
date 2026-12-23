@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.9.4"
+#define FW_VERSION "1.10.0"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
@@ -58,6 +58,7 @@ enum EventIcon : uint8_t {
   ICON_TRIATHLON,
   ICON_GATE,
   ICON_PAW,
+  ICON_CUSTOM,   // własny obrazek z MQTT (panda/obrazek)
   ICON_COUNT
 };
 extern const char* const ICON_IDS[ICON_COUNT];

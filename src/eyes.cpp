@@ -1,6 +1,7 @@
 #include "eyes.h"
 #include <TFT_eSPI.h>
 #include <time.h>
+#include "obrazek.h"
 
 #ifndef PIN_CS_LEFT
 #define PIN_CS_LEFT 10
@@ -48,6 +49,14 @@ static volatile int      pendingIcon = -1;
 static volatile uint32_t pendingIconMs = 0;
 static int      curIcon = -1;
 static uint32_t iconStart = 0, iconUntil = 0;
+
+// własny obrazek: zadanie sieciowe podaje bufor, pętla rysująca go przejmuje
+static portMUX_TYPE imgMux = portMUX_INITIALIZER_UNLOCKED;
+static uint8_t* pendingImg = nullptr;
+static uint32_t pendingImgRGB = 0;
+static volatile bool imgDirty = false;
+static uint8_t* customImg = nullptr;
+static uint32_t customImgRGB = 0;
 
 // postęp (np. wydruku) jako pierścień
 static volatile int      pendingProgress = -2;   // -2 = brak zmiany
@@ -145,6 +154,26 @@ void eyesShowIcon(int icon, uint32_t ms) {
   eyesWake(ms + 2000);
   pendingIconMs = ms;
   pendingIcon = icon;
+}
+void eyesSetCustomImage(uint8_t* img, uint32_t rgb) {
+  portENTER_CRITICAL(&imgMux);
+  uint8_t* old = pendingImg;      // poprzedni, którego pętla jeszcze nie odebrała
+  pendingImg = img;
+  pendingImgRGB = rgb;
+  imgDirty = true;
+  portEXIT_CRITICAL(&imgMux);
+  free(old);
+}
+static void takeCustomImage() {
+  if (!imgDirty) return;
+  uint8_t* old = customImg;
+  portENTER_CRITICAL(&imgMux);
+  customImg = pendingImg;
+  customImgRGB = pendingImgRGB;
+  pendingImg = nullptr;
+  imgDirty = false;
+  portEXIT_CRITICAL(&imgMux);
+  free(old);
 }
 void eyesLookAt(float x, float y, uint32_t ms) {
   pendingLookX = constrain(x, -1.0f, 1.0f);
@@ -556,7 +585,25 @@ static void sparkle(float x, float y, float r, uint16_t col) {
   spr.fillTriangle(x, y - r, x, y + r, x + r * 2.2f, y, col);
 }
 
+// własny obrazek na czarnym tle, bez ramki i animacji
+static void drawCustomImage() {
+  uint16_t pal[16];
+  for (int i = 0; i < 16; i++) pal[i] = c565(mixRGB(0x000000, customImgRGB, i / 15.0f));
+  spr.fillSprite(TFT_BLACK);
+  const uint8_t* p = customImg;
+  for (int y = 0; y < OBR_H; y++) {
+    for (int x = 0; x < OBR_W; x += 2, p++) {
+      if (*p >> 4) spr.drawPixel(x, y, pal[*p >> 4]);
+      if (*p & 15) spr.drawPixel(x + 1, y, pal[*p & 15]);
+    }
+  }
+}
+
 static void drawIcon(int icon, float tm, bool right) {
+  if (icon == ICON_CUSTOM) {
+    if (customImg) { drawCustomImage(); return; }
+    icon = ICON_TRIATHLON;                 // obrazek jeszcze nie wgrany
+  }
   uint16_t bg = c565(settings.bgColor);
   spr.fillSprite(bg);
   float by = sinf(tm * 3.0f) * 5;          // delikatne "pływanie"
@@ -1294,6 +1341,7 @@ void eyesLoop() {
   updateQuirks(now, m);
 
   // ikony zdarzeń
+  takeCustomImage();
   if (pendingIcon >= 0) {
     curIcon = pendingIcon;
     pendingIcon = -1;
@@ -1383,7 +1431,7 @@ void eyesLoop() {
     else if (drawVisual >= 100) drawIcon(drawVisual - 100, (now - iconStart) / 1000.0f, eye == 1);
     else renderEye(eye == 1, (Mood)drawVisual, now, open * quirkOpen(eye, now));
     if (progressPct >= 0 && drawVisual < 100) drawProgressRing(progressPct);
-    if (settings.xmas && drawVisual != 100 + ICON_FIREWORKS && drawVisual < 300) drawSnow(eye, dtSnow);
+    if (settings.xmas && drawVisual != 100 + ICON_FIREWORKS && drawVisual != 100 + ICON_CUSTOM && drawVisual < 300) drawSnow(eye, dtSnow);
     if (curtain > 0.01f) drawLids(eye == 1, CX, CY, (1.0f - curtain) * 135, 0, c565(settings.bgColor));
     selectEye(sym ? 2 : eye);
     spr.pushSprite(0, 0);

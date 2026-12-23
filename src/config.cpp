@@ -16,11 +16,11 @@ const char* const STYLE_NAMES[STYLE_COUNT] = { "Kawaii", "Kot", "Robot", "Smok",
 
 const char* const ICON_IDS[ICON_COUNT] = {
   "drukarka", "zmywarka", "pralka", "poczta", "dzwonek", "uwaga", "ok",
-  "choinka", "prezent", "fajerwerki", "medal", "rower", "triathlon", "brama", "lapka"
+  "choinka", "prezent", "fajerwerki", "medal", "rower", "triathlon", "brama", "lapka", "wlasna"
 };
 const char* const ICON_NAMES[ICON_COUNT] = {
   "Drukarka", "Zmywarka", "Pralka", "Poczta", "Dzwonek", "Uwaga", "OK",
-  "Choinka", "Prezent", "Fajerwerki", "Medal", "Rower", "Triathlon", "Brama garażu", "Łapka"
+  "Choinka", "Prezent", "Fajerwerki", "Medal", "Rower", "Triathlon", "Brama garażu", "Łapka", "Własna"
 };
 
 int iconFromId(const char* id) {

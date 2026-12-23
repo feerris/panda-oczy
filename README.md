@@ -79,6 +79,10 @@ Wyślij na temat `panda/spojrz` kierunek `lewo`, `prawo`, `gora`, `dol` albo `sr
 
 Na temat `panda/ikona` wyślij `drukarka`, `zmywarka`, `pralka`, `poczta`, `dzwonek`, `uwaga` albo `ok`, albo JSON `{"ikona":"pralka","sekundy":10}`. Ikona pokaże się zamiast oczu na podany czas. W HA jest do tego skrypt `script.panda_ikona`.
 
+### Własny obrazek
+
+Ikona `wlasna` pokazuje jednokolorowy obrazek 240×240 na czarnym tle. Obrazek nie jest częścią firmware: panda pobiera go z tematu `panda/obrazek` (wiadomość z flagą retain, do ok. 8 KB, format opisany w `src/obrazek.h`). Wynik wczytania jest w `panda/obrazek/state` (`ok` albo `blad`). Pusta wiadomość usuwa obrazek, a bez obrazka pokazuje się ikona triathlonu.
+
 ### Tryb świąteczny i postęp wydruku
 
 - `switch.panda_tryb_swiateczny`: śnieg na oczach i co kilka minut choinka albo prezent.

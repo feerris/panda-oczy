@@ -236,7 +236,7 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 <div id="toast" role="status"></div>
 <script>
 let S=null,dur=0,idur=8,dirty=false,tmr=null,lastOk=0;
-const ICO={drukarka:'🖨️',zmywarka:'🍽️',pralka:'🧺',poczta:'✉️',dzwonek:'🔔',uwaga:'⚠️',ok:'✅',choinka:'🎄',prezent:'🎁',fajerwerki:'🎆',medal:'🏅',rower:'🚴',triathlon:'🏊',brama:'🚗',lapka:'🐾'};
+const ICO={drukarka:'🖨️',zmywarka:'🍽️',pralka:'🧺',poczta:'✉️',dzwonek:'🔔',uwaga:'⚠️',ok:'✅',choinka:'🎄',prezent:'🎁',fajerwerki:'🎆',medal:'🏅',rower:'🚴',triathlon:'🏊',brama:'🚗',lapka:'🐾',wlasna:'🖼️'};
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const ask=t=>confirm(t);
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('v');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('v'),1800)}

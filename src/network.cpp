@@ -3,6 +3,7 @@
 #include "eyes.h"
 #include "webpage.h"
 #include "icons.h"
+#include "obrazek.h"
 
 #include <WiFi.h>
 #include <WiFiManager.h>
@@ -284,6 +285,17 @@ static void publishDiscovery() {
 
 static void onMqttMessage(char* t, byte* payload, unsigned int len) {
   String tp(t);
+  if (tp == topic("obrazek")) {              // własny obrazek (retained); pusta wiadomość usuwa
+    if (len == 0) { eyesSetCustomImage(nullptr, 0); return; }
+    uint8_t* img = (uint8_t*)ps_malloc(OBR_BYTES);
+    if (!img) img = (uint8_t*)malloc(OBR_BYTES);
+    uint32_t rgb = 0;
+    bool ok = img && obrazekDecode((const char*)payload, len, img, rgb);
+    if (ok) eyesSetCustomImage(img, rgb);
+    else free(img);
+    mqtt.publish(topic("obrazek/state").c_str(), ok ? "ok" : "blad", true);
+    return;
+  }
   String msg;
   msg.reserve(len);
   for (unsigned int i = 0; i < len; i++) msg += (char)payload[i];
@@ -389,7 +401,7 @@ static void mqttLoop() {
     }
     Serial.println("[mqtt] polaczono");
     static const char* const SUBS[] = {
-      "mina/set", "mrugnij", "styl/set", "oczko", "spojrz", "ikona", "swieta/set", "postep", "noc/set", "moc", "druk", "odliczanie", "update/install", "zdarzenie"
+      "mina/set", "mrugnij", "styl/set", "oczko", "spojrz", "ikona", "swieta/set", "postep", "noc/set", "moc", "druk", "odliczanie", "update/install", "zdarzenie", "obrazek"
     };
     for (const char* t : SUBS) mqtt.subscribe(topic(t).c_str());
     nightDirty = true;
@@ -825,7 +837,7 @@ void netBegin() {
     setupRoutes();
     server.begin();
 
-    mqtt.setBufferSize(1024);
+    mqtt.setBufferSize(8192);
     mqtt.setKeepAlive(30);
     mqtt.setCallback(onMqttMessage);
 
