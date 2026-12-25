@@ -46,6 +46,9 @@ int styleFromId(const char* id) {
   return -1;
 }
 
+const char* const CLOCK_IDS[CLOCK_STYLE_COUNT]   = { "cyfrowy", "analogowy", "pierscienie", "nixie" };
+const char* const CLOCK_NAMES[CLOCK_STYLE_COUNT] = { "Cyfrowy", "Analogowy", "Pierścienie", "Nixie" };
+
 void switchStyle(uint8_t style) {
   if (style >= STYLE_COUNT) return;
   settings.styleIris[settings.eyeStyle] = settings.irisColor;  // zapamiętaj kolor obecnego stylu
@@ -95,6 +98,12 @@ void settingsLoad() {
   settings.touchOn   = prefs.getBool("tOn",   settings.touchOn);
   settings.autoUpdate = prefs.getBool("aUpd", settings.autoUpdate);
   settings.spiFast    = prefs.getBool("spiF", settings.spiFast);
+  settings.clockOn    = prefs.getBool("clkOn", settings.clockOn);
+  settings.clockEvery = prefs.getUChar("clkEv", settings.clockEvery);
+  settings.clockSecs  = prefs.getUChar("clkSec", settings.clockSecs);
+  settings.clockStyle = prefs.getUChar("clkSt", settings.clockStyle);
+  settings.clockSwap  = prefs.getBool("clkSw", settings.clockSwap);
+  if (settings.clockStyle >= CLOCK_STYLE_COUNT) settings.clockStyle = 0;
   settings.touchSens = prefs.getUChar("tSens", settings.touchSens);
   for (int i = 0; i < STYLE_COUNT; i++) {
     char k[8]; snprintf(k, sizeof(k), "sIris%d", i);
@@ -140,6 +149,11 @@ void settingsSave() {
   prefs.putBool("tOn",   settings.touchOn);
   prefs.putBool("aUpd",  settings.autoUpdate);
   prefs.putBool("spiF",  settings.spiFast);
+  prefs.putBool("clkOn",  settings.clockOn);
+  prefs.putUChar("clkEv", settings.clockEvery);
+  prefs.putUChar("clkSec", settings.clockSecs);
+  prefs.putUChar("clkSt", settings.clockStyle);
+  prefs.putBool("clkSw",  settings.clockSwap);
   prefs.putUChar("tSens", settings.touchSens);
   settings.styleIris[settings.eyeStyle] = settings.irisColor;
   for (int i = 0; i < STYLE_COUNT; i++) {

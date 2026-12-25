@@ -190,3 +190,8 @@ Pierwsze wgranie musi przejść przez USB (PlatformIO → Upload). Kolejne aktua
 `sowa`, `galaktyka`, `pixel`, `minimal`, `licznik`. Każdy styl pamięta swój kolor tęczówki.
 Styl **Licznik** pokazuje moc z trenażera: wyślij na `panda/moc` liczbę watów albo `{"w":245,"ftp":260}`.
 Wskazówka pokazuje % FTP (skala do 150%), kolor zmienia się wg stref. Bez danych przez 10 s tarcza wraca do spokojnego kołysania.
+
+
+## Zegar na oczach (od 1.11.0)
+
+W panelu (Wygląd → Zegar): włącznik, wygląd (cyfrowy, analogowy, pierścienie, nixie), co ile minut i jak długo. Lewe oko pokazuje godziny, prawe minuty (można zamienić). Na żądanie: przycisk „Pokaż teraz” albo MQTT `panda/zegar` (liczba sekund, puste = domyślnie).

@@ -1210,6 +1210,108 @@ static void drawCountdown(float tm) {
   for (int k = 0; k < 3; k++) spr.fillCircle(CX - 24 + k * 24, CY + 66, 5, c565(cols[k]));
 }
 
+
+// ---------- zegar na oczach: lewe oko godziny, prawe minuty (albo odwrotnie) ----------
+static void clockDots(bool hoursSide, uint16_t col, bool on) {
+  if (!on) return;
+  int x = hoursSide ? 212 : 28;               // dwukropek na wewnętrznych brzegach oczu
+  spr.fillCircle(x, CY - 18, 6, col);
+  spr.fillCircle(x, CY + 18, 6, col);
+}
+
+static void drawClock(bool right, float tm) {
+  struct tm t;
+  if (!getLocalTime(&t, 0)) { spr.fillSprite(TFT_BLACK); return; }
+  int h = t.tm_hour, mi = t.tm_min, se = t.tm_sec;
+  bool hoursSide = (right == settings.clockSwap);
+  uint32_t acc = settings.irisColor;
+  uint16_t face = c565(0x0B0F14), accent = c565(acc), mut = c565(0x6C759A);
+  bool tick = (millis() % 1000) < 600;
+  char b[4];
+  snprintf(b, sizeof(b), "%02d", hoursSide ? h : mi);
+  spr.setTextDatum(MC_DATUM);
+
+  switch (settings.clockStyle) {
+    default:
+    case 0: {   // cyfrowy: duże cyfry, sekundy na pierścieniu, migający dwukropek
+      spr.fillSprite(face);
+      spr.drawArc(CX, CY, 116, 110, 0, 360, c565(0x1E232B), face, true);
+      int a = 180 + se * 6;
+      if (se > 0) {
+        if (a <= 360) spr.drawArc(CX, CY, 116, 110, 180, a, accent, face, true);
+        else { spr.drawArc(CX, CY, 116, 110, 180, 360, accent, face, true); spr.drawArc(CX, CY, 116, 110, 0, a - 360, accent, face, true); }
+      }
+      spr.setTextColor(TFT_WHITE, face);
+      spr.drawString(b, CX, CY - 6, 7);
+      spr.setTextColor(mut, face);
+      spr.drawString(hoursSide ? "godz" : "min", CX, CY + 48, 2);
+      clockDots(hoursSide, accent, tick);
+      break;
+    }
+    case 1: {   // analogowy: ta sama tarcza na obu oczach
+      spr.fillSprite(face);
+      spr.drawCircle(CX, CY, 112, c565(mixRGB(acc, 0x0B0F14, 0.5f)));
+      for (int i = 0; i < 60; i++) {
+        float an = i * 6 * DEG_TO_RAD;
+        bool big = i % 5 == 0;
+        float r0 = 106, r1 = big ? (i % 15 == 0 ? 86 : 92) : 101;
+        spr.drawWideLine(CX + sinf(an) * r0, CY - cosf(an) * r0, CX + sinf(an) * r1, CY - cosf(an) * r1,
+                         big ? (i % 15 == 0 ? 4 : 3) : 1, big ? TFT_WHITE : mut, face);
+      }
+      float hA = ((h % 12) + mi / 60.0f) * 30 * DEG_TO_RAD;
+      float mA = (mi + se / 60.0f) * 6 * DEG_TO_RAD;
+      float sA = se * 6 * DEG_TO_RAD;
+      spr.drawWedgeLine(CX, CY, CX + sinf(hA) * 56, CY - cosf(hA) * 56, 8, 4, TFT_WHITE, face);
+      spr.drawWedgeLine(CX, CY, CX + sinf(mA) * 84, CY - cosf(mA) * 84, 6, 2, TFT_WHITE, face);
+      spr.drawWideLine(CX - sinf(sA) * 18, CY + cosf(sA) * 18, CX + sinf(sA) * 94, CY - cosf(sA) * 94, 2, accent, face);
+      spr.fillCircle(CX, CY, 8, accent);
+      spr.fillCircle(CX, CY, 3, face);
+      break;
+    }
+    case 2: {   // pierścienie: łuk godzin (12 h) i łuk minut, kropka sekund krąży po minutach
+      spr.fillSprite(face);
+      float frac = hoursSide ? ((h % 12) + mi / 60.0f) / 12.0f : (mi + se / 60.0f) / 60.0f;
+      uint32_t col = hoursSide ? acc : mixRGB(acc, 0xFF4FA3, 0.45f);
+      spr.drawArc(CX, CY, 108, 92, 0, 360, c565(mixRGB(col, 0x0B0F14, 0.82f)), face, true);
+      int a = 180 + (int)(360 * frac);
+      if (frac > 0.003f) {
+        if (a <= 360) spr.drawArc(CX, CY, 108, 92, 180, a, c565(col), face, true);
+        else { spr.drawArc(CX, CY, 108, 92, 180, 360, c565(col), face, true); spr.drawArc(CX, CY, 108, 92, 0, a - 360, c565(col), face, true); }
+      }
+      if (!hoursSide) {
+        float sA = (se + (millis() % 1000) / 1000.0f) * 6 * DEG_TO_RAD;
+        spr.fillCircle(CX + sinf(sA) * 116, CY - cosf(sA) * 116, 4, TFT_WHITE);
+      }
+      spr.setTextColor(TFT_WHITE, face);
+      spr.drawString(b, CX, CY - 4, 7);
+      spr.setTextColor(mut, face);
+      spr.drawString(hoursSide ? "godz" : "min", CX, CY + 44, 2);
+      break;
+    }
+    case 3: {   // nixie: pomarańczowe świecące cyfry z poświatą i "duchami" nieświecących cyfr
+      spr.fillSprite(TFT_BLACK);
+      spr.drawCircle(CX, CY, 114, c565(0x2A1608));
+      spr.drawCircle(CX, CY, 113, c565(0x2A1608));
+      for (int x = 30; x < 210; x += 10) spr.drawFastVLine(x, 40, 160, c565(0x0E0804));
+      spr.setTextColor(c565(0x241206));
+      spr.drawString("88", CX, CY, 8);
+      uint16_t glow = c565(0x6A2A04), core = c565(0xFF8A2A), hot = c565(0xFFD3A0);
+      spr.setTextColor(glow);
+      for (int dx = -3; dx <= 3; dx += 3)
+        for (int dy = -3; dy <= 3; dy += 3)
+          if (dx || dy) spr.drawString(b, CX + dx, CY + dy, 8);
+      spr.setTextColor(core);
+      spr.drawString(b, CX, CY, 8);
+      spr.setTextColor(hot);
+      spr.drawString(b, CX, CY - 1, 8);
+      spr.setTextColor(core);
+      spr.drawString(b, CX, CY + 1, 8);
+      clockDots(hoursSide, tick ? core : c565(0x3A1A06), true);
+      break;
+    }
+  }
+}
+
 static void renderEye(bool right, Mood m, uint32_t now, float openBlink) {
   float tm = (now - moodStart) / 1000.0f;
   switch (m) {
@@ -1390,8 +1492,23 @@ void eyesLoop() {
   if (pendingCountdown >= 0) { cdDays = pendingCountdown; pendingCountdown = -1; cdStart = now; cdUntil = now + pendingCountdownMs; }
   bool cdActive = cdUntil && (int32_t)(now - cdUntil) < 0;
   if (!cdActive) cdUntil = 0;
+  // zegar: na żądanie albo co clockEvery minut, o pełnych wielokrotnościach
+  if (pendingClockMs) { clkStart = now; clkUntil = now + pendingClockMs; pendingClockMs = 0; }
+  if (settings.clockOn && settings.clockEvery > 0) {
+    struct tm ct;
+    if (getLocalTime(&ct, 0)) {
+      int slot = ct.tm_hour * 60 + ct.tm_min;
+      if (ct.tm_min % settings.clockEvery == 0 && ct.tm_sec < 5 && slot != clkLastSlot) {
+        clkLastSlot = slot;
+        if (curIcon < 0 && !printSeqStart && !cdActive) { clkStart = now; clkUntil = now + settings.clockSecs * 1000UL; }
+      }
+    }
+  }
+  bool clkActive = clkUntil && (int32_t)(now - clkUntil) < 0;
+  if (!clkActive) clkUntil = 0;
   int visual = curIcon >= 0 ? 100 + curIcon : (int)m;
   if (cdActive && curIcon < 0) visual = 302;
+  else if (clkActive && curIcon < 0 && !printSeqStart) visual = 303;
   if (curIcon < 0 && printSeqStart) visual = (now - printSeqStart < 12000) ? 300 : 301;   // 300 = oko-druk, 301 = ekran z czasem
   if (firstFrame) {
     firstFrame = false;
@@ -1423,11 +1540,13 @@ void eyesLoop() {
   bool sym = (drawVisual >= 100) ||
              (drawVisual != MOOD_ANGRY && drawVisual != MOOD_SAD && drawVisual != MOOD_STARS && drawVisual != MOOD_SLEEP);
   if (quirk == Q_WINK || quirk == Q_CROSS) sym = false;
+  if (drawVisual == 303 && settings.clockStyle != 1) sym = false;   // zegar: godziny i minuty na różnych oczach
   for (int eye = 0; eye < (sym ? 1 : 2); eye++) {
     eyeAdjX = quirkCross(eye, now);
     if (drawVisual == 300) drawPrintEye(eye == 1, open, (now - printSeqStart) / 1000.0f);
     else if (drawVisual == 301) drawPrintInfo();
     else if (drawVisual == 302) drawCountdown((now - cdStart) / 1000.0f);
+    else if (drawVisual == 303) drawClock(eye == 1, (now - clkStart) / 1000.0f);
     else if (drawVisual >= 100) drawIcon(drawVisual - 100, (now - iconStart) / 1000.0f, eye == 1);
     else renderEye(eye == 1, (Mood)drawVisual, now, open * quirkOpen(eye, now));
     if (progressPct >= 0 && drawVisual < 100) drawProgressRing(progressPct);

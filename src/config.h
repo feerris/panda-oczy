@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "1.10.0"
+#define FW_VERSION "1.11.0"
 
 enum Mood : uint8_t {
   MOOD_NORMAL = 0,
@@ -86,6 +86,11 @@ struct Settings {
   bool     nightOn     = true;  // tryb nocny: ekrany gasną w podanych godzinach
   uint8_t  nightFrom   = 23;
   uint8_t  nightTo     = 6;
+  bool     clockOn     = false; // zegar na oczach co clockEvery minut
+  uint8_t  clockEvery  = 15;    // co ile minut (pełne wielokrotności, np. :00 :15 :30 :45)
+  uint8_t  clockSecs   = 8;     // jak długo widać zegar
+  uint8_t  clockStyle  = 0;     // 0 cyfrowy, 1 analogowy, 2 pierścienie, 3 nixie
+  bool     clockSwap   = false; // zamiana stron: godziny na prawym oku
   bool     spiFast     = false; // SPI 80 MHz zamiast 40 MHz (szybciej, ale wymaga krótkich, pewnych połączeń)
   bool     autoUpdate  = true;  // nowa wersja instaluje się sama około 3:00
   bool     touchOn     = true;  // głaskanie: czujnik dotyku (taśma miedziana na PIN_TOUCH)
@@ -103,6 +108,10 @@ struct Settings {
 };
 
 extern Settings settings;
+
+#define CLOCK_STYLE_COUNT 4
+extern const char* const CLOCK_IDS[CLOCK_STYLE_COUNT];
+extern const char* const CLOCK_NAMES[CLOCK_STYLE_COUNT];
 
 // odczyt czujnika dotyku (do kalibracji w panelu)
 extern volatile uint32_t touchRaw, touchBase, touchThr;

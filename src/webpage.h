@@ -186,6 +186,16 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 <div class="row"><label for="r-q">Charakter</label><input type="range" id="r-q" min="0" max="100" data-k="quirks" data-u="%"><span class="v"></span></div>
 </div>
 <p class="note">Charakter to wybryki: oczko, zerkanie, zez, ziewanie. Przy 0% ich nie ma.</p>
+<h2>Zegar</h2><p class="sub">Co jakiś czas oczy pokazują godzinę: lewe godziny, prawe minuty.</p>
+<div class="card group">
+<div class="row"><label for="s-ck">Pokazuj godzinę</label><input type="checkbox" class="sw" id="s-ck" data-k="clockOn"></div>
+<div class="row"><label for="c-st">Wygląd zegara</label><select id="c-st" data-k="clockStyle" data-n="1"><option value="0">Cyfrowy</option><option value="1">Analogowy</option><option value="2">Pierścienie</option><option value="3">Nixie</option></select></div>
+<div class="row"><label for="c-ev">Co ile</label><select id="c-ev" data-k="clockEvery" data-n="1"><option value="1">co minutę</option><option value="5">co 5 min</option><option value="10">co 10 min</option><option value="15">co 15 min</option><option value="30">co 30 min</option><option value="60">co godzinę</option></select></div>
+<div class="row"><label for="r-cs">Jak długo</label><input type="range" id="r-cs" min="3" max="30" data-k="clockSecs" data-u=" s"><span class="v"></span></div>
+<div class="row"><label for="s-cw">Godziny na prawym oku</label><input type="checkbox" class="sw" id="s-cw" data-k="clockSwap"></div>
+</div>
+<div class="acts" style="grid-template-columns:1fr;margin-top:10px"><button class="btn" onclick="post('/api/clock');toast('Zegar na oczach')">Pokaż teraz</button></div>
+<p class="note">Zegar pojawia się o pełnych wielokrotnościach, np. co 15 min o :00, :15, :30 i :45. Zmiana wyglądu od razu pokazuje podgląd na pandzie.</p>
 <div class="two">
 <section><h2>Noc</h2><p class="sub">Panda zasypia, a ekrany gasną. Dotyk lub komenda budzi ją na chwilę.</p><div class="card group">
 <div class="row"><label for="s-nt">Tryb nocny</label><input type="checkbox" class="sw" id="s-nt" data-k="nightOn"></div>

@@ -321,6 +321,9 @@ static void onMqttMessage(char* t, byte* payload, unsigned int len) {
     bool on = msg.equalsIgnoreCase("ON") || msg == "1" || msg.equalsIgnoreCase("true");
     if (on != settings.nightOn) { settings.nightOn = on; settingsSave(); }
     nightDirty = true;
+  } else if (tp == topic("zegar")) {
+    int secs = msg.toInt();
+    eyesShowClock((uint32_t)(secs > 0 ? secs : settings.clockSecs) * 1000UL);
   } else if (tp == topic("odliczanie")) {
     // {"dni":142,"sekundy":10}  albo  142
     JsonDocument d;
@@ -401,7 +404,7 @@ static void mqttLoop() {
     }
     Serial.println("[mqtt] polaczono");
     static const char* const SUBS[] = {
-      "mina/set", "mrugnij", "styl/set", "oczko", "spojrz", "ikona", "swieta/set", "postep", "noc/set", "moc", "druk", "odliczanie", "update/install", "zdarzenie", "obrazek"
+      "mina/set", "mrugnij", "styl/set", "oczko", "spojrz", "ikona", "swieta/set", "postep", "noc/set", "moc", "druk", "odliczanie", "zegar", "update/install", "zdarzenie", "obrazek"
     };
     for (const char* t : SUBS) mqtt.subscribe(topic(t).c_str());
     nightDirty = true;
@@ -499,6 +502,11 @@ static void sendState() {
   c["spiFast"] = settings.spiFast;
   d["fps"] = (int)(fpsNow + 0.5f);
   c["touchSens"] = settings.touchSens;
+  c["clockOn"] = settings.clockOn;
+  c["clockEvery"] = settings.clockEvery;
+  c["clockSecs"] = settings.clockSecs;
+  c["clockStyle"] = settings.clockStyle;
+  c["clockSwap"] = settings.clockSwap;
   d["noc"] = eyesAsleep();
 
   for (int i = 0; !lite && i < ICON_COUNT; i++) {
@@ -567,6 +575,14 @@ static void handleConfig() {
   if (d["spiFast"].is<bool>() && (bool)d["spiFast"] != settings.spiFast) { settings.spiFast = d["spiFast"]; spiChanged = true; }
   if (d["touchOn"].is<bool>())   settings.touchOn = d["touchOn"];
   if (d["touchSens"].is<int>())  settings.touchSens = clampU8(d["touchSens"], 0, 100);
+  if (d["clockOn"].is<bool>())   settings.clockOn = d["clockOn"];
+  if (d["clockEvery"].is<int>()) settings.clockEvery = clampU8(d["clockEvery"], 1, 60);
+  if (d["clockSecs"].is<int>())  settings.clockSecs = clampU8(d["clockSecs"], 3, 30);
+  if (d["clockStyle"].is<int>() && (int)d["clockStyle"] != settings.clockStyle) {
+    settings.clockStyle = clampU8(d["clockStyle"], 0, CLOCK_STYLE_COUNT - 1);
+    eyesShowClock(settings.clockSecs * 1000UL);   // podgląd nowego wyglądu
+  }
+  if (d["clockSwap"].is<bool>()) settings.clockSwap = d["clockSwap"];
   bool rot = false;
   if (d["rotLeft"].is<int>())  { settings.rotLeft = clampU8(d["rotLeft"], 0, 3); rot = true; }
   if (d["rotRight"].is<int>()) { settings.rotRight = clampU8(d["rotRight"], 0, 3); rot = true; }
@@ -640,6 +656,11 @@ static void setupRoutes() {
   server.on("/api/state", HTTP_GET, []() { if (checkAuth()) sendState(); });
   server.on("/api/config", HTTP_POST, handleConfig);
   server.on("/api/mood", HTTP_POST, handleMood);
+  server.on("/api/clock", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    eyesShowClock(settings.clockSecs * 1000UL);
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
   server.on("/api/blink", HTTP_POST, []() {
     if (!checkAuth()) return;
     eyesBlink();

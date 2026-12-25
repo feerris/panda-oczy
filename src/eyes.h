@@ -16,7 +16,8 @@ void eyesSetProgress(int pct);                 // postęp (0..100) jako pierści
 void eyesLookAt(float x, float y, uint32_t ms);
 void eyesRequestRotation();
 void eyesSetPower(int watts, int ftp);
-void eyesShowCountdown(int days, uint32_t ms);  // ekran "N dni do startu"
+void eyesShowCountdown(int days, uint32_t ms);
+void eyesShowClock(uint32_t ms);                 // pokaż zegar teraz (panel, MQTT)  // ekran "N dni do startu"
 // Dane wydruku: minuty do końca i kolor filamentu (RGB). Postęp przez eyesSetProgress.
 void eyesSetPrintInfo(int minutesLeft, uint32_t filamentRGB);         // moc z trenażera dla stylu Licznik                    // po zmianie obrotu w ustawieniach
 
