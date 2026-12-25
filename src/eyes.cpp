@@ -1139,6 +1139,16 @@ static void drawPrintEye(bool right, float open, float tm) {
 }
 
 // ---------- druk: ekran z procentem i czasem do końca ----------
+static void segDigit(int d, int x, int y, int w, int h, int t, uint16_t on, uint16_t off, bool drawOff);
+
+// znak % rysowany ręcznie, w dowolnym rozmiarze
+static void bigPercent(int x, int y, int w, int h, int t, uint16_t col) {
+  int r = t * 3 / 4;
+  spr.fillCircle(x + r, y + r, r, col);
+  spr.fillCircle(x + w - r, y + h - r, r, col);
+  spr.drawWideLine(x + w - t * 0.4f, y + t * 0.3f, x + t * 0.4f, y + h - t * 0.3f, t * 0.7f, col, c565(0x0B0F14));
+}
+
 static void drawPrintInfo() {
   uint16_t face = c565(0x0B0F14);
   spr.fillSprite(face);
@@ -1150,37 +1160,40 @@ static void drawPrintInfo() {
     if (a1 <= 360) spr.drawArc(CX, CY, 116, 106, 180, a1, fil, face, true);
     else { spr.drawArc(CX, CY, 116, 106, 180, 360, fil, face, true); spr.drawArc(CX, CY, 116, 106, 0, a1 - 360, fil, face, true); }
   }
-  // mała drukarka
+  // mała drukarka u góry
   uint16_t mut = c565(0x9DA6C7);
-  spr.drawRoundRect(104, 46, 32, 26, 4, mut);
-  spr.drawRoundRect(105, 47, 30, 24, 3, mut);
-  spr.drawFastHLine(108, 54, 24, mut);
-  spr.fillTriangle(117, 56, 123, 56, 120, 61, fil);
-  spr.fillRect(113, 65, 14, 3, fil);
-  // procent: cyfry 7-segmentowe + znak %
-  char b[8]; snprintf(b, sizeof(b), "%d", progressPct);
-  spr.setTextColor(TFT_WHITE, face);
-  spr.setTextDatum(MR_DATUM);
-  spr.drawString(b, CX + 18, 116, 7);
-  spr.setTextDatum(ML_DATUM);
-  spr.drawString("%", CX + 22, 128, 4);
+  spr.drawRect(107, 30, 26, 21, mut);
+  spr.drawRect(108, 31, 24, 19, mut);
+  spr.drawFastHLine(110, 37, 20, mut);
+  spr.fillTriangle(118, 39, 122, 39, 120, 43, fil);
+  spr.fillRect(115, 45, 10, 3, fil);
+  // duży procent: własne cyfry 7-segmentowe + znak %
+  int pct = constrain(progressPct, 0, 100);
+  char b[4]; snprintf(b, sizeof(b), "%d", pct);
+  int n = strlen(b);
+  int w = n < 3 ? 48 : 36, h = 96, t = n < 3 ? 12 : 10, gap = n < 3 ? 9 : 7, pw = 30;
+  int total = n * w + (n - 1) * gap + 10 + pw;
+  int x0 = CX - total / 2, y0 = 116 - h / 2;
+  for (int i = 0; i < n; i++) segDigit(b[i] - '0', x0 + i * (w + gap), y0, w, h, t, TFT_WHITE, c565(0x161A21), true);
+  bigPercent(x0 + n * w + (n - 1) * gap + 10, y0 + h - 42, pw, 42, 9, fil);
   // czas do końca
   int left = printMinLeft;
   if (left >= 0 && printInfoAt) left = max(0, left - (int)((millis() - printInfoAt) / 60000));
   spr.setTextDatum(MC_DATUM);
   if (left >= 0) {
-    char t[32];
-    if (left >= 60) snprintf(t, sizeof(t), "jeszcze %d h %d min", left / 60, left % 60);
-    else snprintf(t, sizeof(t), "jeszcze %d min", left);
-    spr.setTextColor(mut, face);
-    spr.drawString(t, CX, 166, 2);
+    char tx[32];
+    if (left >= 60) snprintf(tx, sizeof(tx), "jeszcze %d h %d min", left / 60, left % 60);
+    else snprintf(tx, sizeof(tx), "jeszcze %d min", left);
+    spr.setTextColor(TFT_WHITE, face);
+    spr.drawString(tx, CX, 186, 2);
+    spr.drawString(tx, CX + 1, 186, 2);   // pogrubienie
     struct tm tmv;
     if (getLocalTime(&tmv, 0)) {
       time_t end = time(nullptr) + left * 60;
       localtime_r(&end, &tmv);
-      snprintf(t, sizeof(t), "koniec ok. %02d:%02d", tmv.tm_hour, tmv.tm_min);
+      snprintf(tx, sizeof(tx), "koniec ok. %02d:%02d", tmv.tm_hour, tmv.tm_min);
       spr.setTextColor(c565(0x6C759A), face);
-      spr.drawString(t, CX, 188, 2);
+      spr.drawString(tx, CX, 206, 2);
     }
   }
 }
