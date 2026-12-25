@@ -1217,11 +1217,47 @@ static void drawCountdown(float tm) {
 
 
 // ---------- zegar na oczach: lewe oko godziny, prawe minuty (albo odwrotnie) ----------
-static void clockDots(bool hoursSide, uint16_t col, bool on) {
-  if (!on) return;
-  int x = hoursSide ? 212 : 28;               // dwukropek na wewnętrznych brzegach oczu
-  spr.fillCircle(x, CY - 18, 6, col);
-  spr.fillCircle(x, CY + 18, 6, col);
+// Własne cyfry 7-segmentowe: można je narysować w dowolnym rozmiarze, więc wypełniają prawie całe oko.
+static const uint8_t SEG_MAP[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};  // bity: a b c d e f g
+
+static void segDigit(int d, int x, int y, int w, int h, int t, uint16_t on, uint16_t off, bool drawOff) {
+  uint8_t m = SEG_MAP[d % 10];
+  int g = max(2, t / 6);                       // szczelina między segmentami
+  int hh = (h - t) / 2;                        // wysokość połowy cyfry
+  int r = t / 2;
+  struct { int x, y, w, h; } seg[7] = {
+    {x + r + g, y,                w - t - 2 * g, t},            // a
+    {x + w - t, y + r + g,        t, hh - 2 * g},               // b
+    {x + w - t, y + hh + r + g,   t, hh - 2 * g},               // c
+    {x + r + g, y + h - t,        w - t - 2 * g, t},            // d
+    {x,         y + hh + r + g,   t, hh - 2 * g},               // e
+    {x,         y + r + g,        t, hh - 2 * g},               // f
+    {x + r + g, y + hh,           w - t - 2 * g, t},            // g
+  };
+  for (int i = 0; i < 7; i++) {
+    bool lit = m & (1 << i);
+    if (!lit && !drawOff) continue;
+    spr.fillRoundRect(seg[i].x, seg[i].y, seg[i].w, seg[i].h, r, lit ? on : off);
+  }
+}
+
+// dwie cyfry wyśrodkowane w oku
+static void segNumber(int val, int w, int h, int t, int gap, uint16_t on, uint16_t off, bool drawOff, int glowPad = 0, uint16_t glow = 0) {
+  int total = 2 * w + gap;
+  int x0 = CX - total / 2, y0 = CY - h / 2;
+  int d1 = (val / 10) % 10, d2 = val % 10;
+  if (glowPad) {                              // poświata: te same segmenty, grubsze i ciemniejsze
+    segDigit(d1, x0 - glowPad, y0 - glowPad, w + 2 * glowPad, h + 2 * glowPad, t + 2 * glowPad, glow, 0, false);
+    segDigit(d2, x0 + w + gap - glowPad, y0 - glowPad, w + 2 * glowPad, h + 2 * glowPad, t + 2 * glowPad, glow, 0, false);
+  }
+  segDigit(d1, x0, y0, w, h, t, on, off, drawOff);
+  segDigit(d2, x0 + w + gap, y0, w, h, t, on, off, drawOff);
+}
+
+static void clockDots(bool hoursSide, uint16_t col) {
+  int x = hoursSide ? 229 : 11;               // dwukropek na wewnętrznych brzegach oczu
+  spr.fillCircle(x, CY - 20, 5, col);
+  spr.fillCircle(x, CY + 20, 5, col);
 }
 
 static void drawClock(bool right, float tm) {
@@ -1229,89 +1265,69 @@ static void drawClock(bool right, float tm) {
   if (!getLocalTime(&t, 0)) { spr.fillSprite(TFT_BLACK); return; }
   int h = t.tm_hour, mi = t.tm_min, se = t.tm_sec;
   bool hoursSide = (right == settings.clockSwap);
+  int val = hoursSide ? h : mi;
   uint32_t acc = settings.irisColor;
   uint16_t face = c565(0x0B0F14), accent = c565(acc), mut = c565(0x6C759A);
   bool tick = (millis() % 1000) < 600;
-  char b[4];
-  snprintf(b, sizeof(b), "%02d", hoursSide ? h : mi);
-  spr.setTextDatum(MC_DATUM);
 
   switch (settings.clockStyle) {
     default:
-    case 0: {   // cyfrowy: duże cyfry, sekundy na pierścieniu, migający dwukropek
+    case 0: {   // cyfrowy: wielkie cyfry na całe oko, cienki pierścień sekund
       spr.fillSprite(face);
-      spr.drawArc(CX, CY, 116, 110, 0, 360, c565(0x1E232B), face, true);
+      spr.drawArc(CX, CY, 119, 115, 0, 360, c565(0x1E232B), face, true);
       int a = 180 + se * 6;
       if (se > 0) {
-        if (a <= 360) spr.drawArc(CX, CY, 116, 110, 180, a, accent, face, true);
-        else { spr.drawArc(CX, CY, 116, 110, 180, 360, accent, face, true); spr.drawArc(CX, CY, 116, 110, 0, a - 360, accent, face, true); }
+        if (a <= 360) spr.drawArc(CX, CY, 119, 115, 180, a, accent, face, true);
+        else { spr.drawArc(CX, CY, 119, 115, 180, 360, accent, face, true); spr.drawArc(CX, CY, 119, 115, 0, a - 360, accent, face, true); }
       }
-      spr.setTextColor(TFT_WHITE, face);
-      spr.drawString(b, CX, CY - 6, 7);
-      spr.setTextColor(mut, face);
-      spr.drawString(hoursSide ? "godz" : "min", CX, CY + 48, 2);
-      clockDots(hoursSide, accent, tick);
+      segNumber(val, 76, 140, 17, 16, TFT_WHITE, c565(0x161A21), true);
+      if (tick) clockDots(hoursSide, accent);
       break;
     }
-    case 1: {   // analogowy: ta sama tarcza na obu oczach
+    case 1: {   // analogowy: duża tarcza na całe oko, ta sama na obu oczach
       spr.fillSprite(face);
-      spr.drawCircle(CX, CY, 112, c565(mixRGB(acc, 0x0B0F14, 0.5f)));
       for (int i = 0; i < 60; i++) {
         float an = i * 6 * DEG_TO_RAD;
-        bool big = i % 5 == 0;
-        float r0 = 106, r1 = big ? (i % 15 == 0 ? 86 : 92) : 101;
+        bool big = i % 5 == 0, q = i % 15 == 0;
+        float r0 = 117, r1 = big ? (q ? 92 : 100) : 109;
         spr.drawWideLine(CX + sinf(an) * r0, CY - cosf(an) * r0, CX + sinf(an) * r1, CY - cosf(an) * r1,
-                         big ? (i % 15 == 0 ? 4 : 3) : 1, big ? TFT_WHITE : mut, face);
+                         big ? (q ? 7 : 5) : 2, big ? TFT_WHITE : mut, face);
       }
       float hA = ((h % 12) + mi / 60.0f) * 30 * DEG_TO_RAD;
       float mA = (mi + se / 60.0f) * 6 * DEG_TO_RAD;
       float sA = se * 6 * DEG_TO_RAD;
-      spr.drawWedgeLine(CX, CY, CX + sinf(hA) * 56, CY - cosf(hA) * 56, 8, 4, TFT_WHITE, face);
-      spr.drawWedgeLine(CX, CY, CX + sinf(mA) * 84, CY - cosf(mA) * 84, 6, 2, TFT_WHITE, face);
-      spr.drawWideLine(CX - sinf(sA) * 18, CY + cosf(sA) * 18, CX + sinf(sA) * 94, CY - cosf(sA) * 94, 2, accent, face);
-      spr.fillCircle(CX, CY, 8, accent);
-      spr.fillCircle(CX, CY, 3, face);
+      spr.drawWedgeLine(CX, CY, CX + sinf(hA) * 66, CY - cosf(hA) * 66, 14, 7, TFT_WHITE, face);
+      spr.drawWedgeLine(CX, CY, CX + sinf(mA) * 100, CY - cosf(mA) * 100, 10, 4, TFT_WHITE, face);
+      spr.drawWideLine(CX - sinf(sA) * 22, CY + cosf(sA) * 22, CX + sinf(sA) * 108, CY - cosf(sA) * 108, 3, accent, face);
+      spr.fillCircle(CX, CY, 11, accent);
+      spr.fillCircle(CX, CY, 4, face);
       break;
     }
-    case 2: {   // pierścienie: łuk godzin (12 h) i łuk minut, kropka sekund krąży po minutach
+    case 2: {   // pierścienie: łuk godzin / minut na brzegu, duże cyfry w środku
       spr.fillSprite(face);
       float frac = hoursSide ? ((h % 12) + mi / 60.0f) / 12.0f : (mi + se / 60.0f) / 60.0f;
       uint32_t col = hoursSide ? acc : mixRGB(acc, 0xFF4FA3, 0.45f);
-      spr.drawArc(CX, CY, 108, 92, 0, 360, c565(mixRGB(col, 0x0B0F14, 0.82f)), face, true);
+      spr.drawArc(CX, CY, 118, 104, 0, 360, c565(mixRGB(col, 0x0B0F14, 0.82f)), face, true);
       int a = 180 + (int)(360 * frac);
       if (frac > 0.003f) {
-        if (a <= 360) spr.drawArc(CX, CY, 108, 92, 180, a, c565(col), face, true);
-        else { spr.drawArc(CX, CY, 108, 92, 180, 360, c565(col), face, true); spr.drawArc(CX, CY, 108, 92, 0, a - 360, c565(col), face, true); }
+        if (a <= 360) spr.drawArc(CX, CY, 118, 104, 180, a, c565(col), face, true);
+        else { spr.drawArc(CX, CY, 118, 104, 180, 360, c565(col), face, true); spr.drawArc(CX, CY, 118, 104, 0, a - 360, c565(col), face, true); }
       }
       if (!hoursSide) {
         float sA = (se + (millis() % 1000) / 1000.0f) * 6 * DEG_TO_RAD;
-        spr.fillCircle(CX + sinf(sA) * 116, CY - cosf(sA) * 116, 4, TFT_WHITE);
+        spr.fillCircle(CX + sinf(sA) * 111, CY - cosf(sA) * 111, 4, TFT_WHITE);
       }
-      spr.setTextColor(TFT_WHITE, face);
-      spr.drawString(b, CX, CY - 4, 7);
-      spr.setTextColor(mut, face);
-      spr.drawString(hoursSide ? "godz" : "min", CX, CY + 44, 2);
+      segNumber(val, 64, 122, 15, 12, TFT_WHITE, c565(0x161A21), true);
       break;
     }
-    case 3: {   // nixie: pomarańczowe świecące cyfry z poświatą i "duchami" nieświecących cyfr
+    case 3: {   // nixie: pomarańczowe świecące cyfry z poświatą i wygaszonymi segmentami
       spr.fillSprite(TFT_BLACK);
-      spr.drawCircle(CX, CY, 114, c565(0x2A1608));
-      spr.drawCircle(CX, CY, 113, c565(0x2A1608));
-      for (int x = 30; x < 210; x += 10) spr.drawFastVLine(x, 40, 160, c565(0x0E0804));
-      spr.setTextColor(c565(0x241206));
-      spr.drawString("88", CX, CY, 8);
-      uint16_t glow = c565(0x6A2A04), core = c565(0xFF8A2A), hot = c565(0xFFD3A0);
-      spr.setTextColor(glow);
-      for (int dx = -3; dx <= 3; dx += 3)
-        for (int dy = -3; dy <= 3; dy += 3)
-          if (dx || dy) spr.drawString(b, CX + dx, CY + dy, 8);
-      spr.setTextColor(core);
-      spr.drawString(b, CX, CY, 8);
-      spr.setTextColor(hot);
-      spr.drawString(b, CX, CY - 1, 8);
-      spr.setTextColor(core);
-      spr.drawString(b, CX, CY + 1, 8);
-      clockDots(hoursSide, tick ? core : c565(0x3A1A06), true);
+      spr.drawCircle(CX, CY, 118, c565(0x2A1608));
+      for (int x = 24; x < 220; x += 12) spr.drawFastVLine(x, 30, 180, c565(0x0C0703));   // siateczka lampy
+      uint16_t core = c565(0xFF8A2A);
+      segNumber(val, 74, 140, 12, 18, core, c565(0x1E0E04), true, 4, c565(0x5A2404));
+      segNumber(val, 74, 140, 4, 18, c565(0xFFD3A0), 0, false);          // jasny "drucik" w środku segmentu
+      clockDots(hoursSide, tick ? core : c565(0x3A1A06));
       break;
     }
   }
