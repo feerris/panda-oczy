@@ -72,6 +72,10 @@ static volatile int      pendingCountdown = -1;
 static volatile uint32_t pendingCountdownMs = 0;
 static int      cdDays = 0;
 static uint32_t cdStart = 0, cdUntil = 0;
+// zegar
+static volatile uint32_t pendingClockMs = 0;
+static uint32_t clkStart = 0, clkUntil = 0;
+static int      clkLastSlot = -1;
 
 // tryb świąteczny: śnieg i co jakiś czas ikona
 struct Flake { float x, y, v; uint8_t r; };
@@ -182,6 +186,7 @@ void eyesLookAt(float x, float y, uint32_t ms) {
   pendingLook = true;
 }
 void eyesRequestRotation() { pendingRotation = true; }
+void eyesShowClock(uint32_t ms) { eyesWake(ms + 2000); pendingClockMs = ms; }
 void eyesShowCountdown(int d, uint32_t ms) { if (d < 0) return; eyesWake(ms + 2000); pendingCountdownMs = ms; pendingCountdown = d; }
 void eyesSetPrintInfo(int m, uint32_t rgb) { printMinLeft = m; printInfoAt = millis(); if (rgb) filamentRGB = rgb; }
 void eyesSetPower(int w, int ftp) { powerW = max(w, 0); if (ftp > 50) powerFtp = ftp; powerAt = millis(); }
