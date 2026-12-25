@@ -1326,7 +1326,7 @@ static void drawClock(bool right, float tm) {
       for (int x = 24; x < 220; x += 12) spr.drawFastVLine(x, 30, 180, c565(0x0C0703));   // siateczka lampy
       uint16_t core = c565(0xFF8A2A);
       segNumber(val, 74, 140, 12, 18, core, c565(0x1E0E04), true, 4, c565(0x5A2404));
-      segNumber(val, 74, 140, 4, 18, c565(0xFFD3A0), 0, false);          // jasny "drucik" w środku segmentu
+      segNumber(val, 66, 132, 4, 26, c565(0xFFD3A0), 0, false);          // jasny "drucik" pośrodku segmentów
       clockDots(hoursSide, tick ? core : c565(0x3A1A06));
       break;
     }
