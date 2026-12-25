@@ -55,6 +55,12 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .upd{margin-top:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;border-color:rgba(90,169,255,.45);background:rgba(90,169,255,.12)}
 .upd[hidden],.pill[hidden]{display:none}.upd p{margin:0;flex:1}
 .tabs{display:flex;gap:8px;margin-bottom:0;position:sticky;top:env(safe-area-inset-top);z-index:3;padding:10px 0;overflow-x:auto}
+@media(max-width:899px){.tabs{justify-content:center}}
+.clocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.ck{border:1px solid var(--edge);background:var(--glass);border-radius:18px;padding:12px 8px 10px;text-align:center;font-size:14px;color:var(--ink)}
+.ck:hover{background:var(--glass2)}
+.ck svg{width:100%;max-width:150px;height:auto;display:block;margin:0 auto 8px}
+.ck.on{border-color:rgba(90,169,255,.7);background:rgba(90,169,255,.15)}
 .tabs button{border:1px solid var(--edge);background:var(--glass);border-radius:999px;padding:9px 18px;font-weight:600;color:var(--ink);white-space:nowrap;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tabs button span{color:var(--mut);font-weight:500;margin-left:6px;font-size:13px}
 .tabs button.on{background:rgba(90,169,255,.18);border-color:rgba(90,169,255,.6)}
@@ -186,10 +192,10 @@ h2{font-size:20px;font-weight:700;margin:22px 2px 2px}
 <div class="row"><label for="r-q">Charakter</label><input type="range" id="r-q" min="0" max="100" data-k="quirks" data-u="%"><span class="v"></span></div>
 </div>
 <p class="note">Charakter to wybryki: oczko, zerkanie, zez, ziewanie. Przy 0% ich nie ma.</p>
-<h2>Zegar</h2><p class="sub">Co jakiś czas oczy pokazują godzinę: lewe godziny, prawe minuty.</p>
+<h2>Zegar</h2><p class="sub">Co jakiś czas oczy pokazują godzinę: lewe godziny, prawe minuty. Dotknij wyglądu, żeby go wybrać i zobaczyć na pandzie.</p>
+<div class="clocks" id="clocks"></div>
 <div class="card group">
 <div class="row"><label for="s-ck">Pokazuj godzinę</label><input type="checkbox" class="sw" id="s-ck" data-k="clockOn"></div>
-<div class="row"><label for="c-st">Wygląd zegara</label><select id="c-st" data-k="clockStyle" data-n="1"><option value="0">Cyfrowy</option><option value="1">Analogowy</option><option value="2">Pierścienie</option><option value="3">Nixie</option></select></div>
 <div class="row"><label for="c-ev">Co ile</label><select id="c-ev" data-k="clockEvery" data-n="1"><option value="1">co minutę</option><option value="5">co 5 min</option><option value="10">co 10 min</option><option value="15">co 15 min</option><option value="30">co 30 min</option><option value="60">co godzinę</option></select></div>
 <div class="row"><label for="r-cs">Jak długo</label><input type="range" id="r-cs" min="3" max="30" data-k="clockSecs" data-u=" s"><span class="v"></span></div>
 <div class="row"><label for="s-cw">Godziny na prawym oku</label><input type="checkbox" class="sw" id="s-cw" data-k="clockSwap"></div>
@@ -297,6 +303,26 @@ b.innerHTML=eye(c.style,m.id,c,false)+`<span>${m.nazwa}</span>`;b.onclick=async(
 function renderStyles(){const g=$('#styles');g.innerHTML='';const c=colors();S.style.forEach(x=>{const b=document.createElement('button');b.className='st'+(x.id===c.style?' on':'');b.setAttribute('aria-pressed',x.id===c.style);
 b.innerHTML=eye(x.id,'normalna',{...c,iris:x.id===c.style?c.iris:((c.styleIris&&c.styleIris[S.style.indexOf(x)])||{kawaii:'#6B3E1F',kot:'#9BC53D',robot:'#00D8FF',smok:'#FF6A00',sowa:'#F2A21B',galaktyka:'#7B4DFF',pixel:'#4FC3F7',minimal:'#161616',licznik:'#3DDC84'}[x.id])},false)+x.nazwa;
 b.onclick=async()=>{await post('/api/config',{style:x.id,save:true});await load();toast('Styl: '+x.nazwa)};g.appendChild(b)})}
+
+const CLOCKS=['Cyfrowy','Analogowy','Pierścienie','Nixie'];
+const SEGS=[0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F];
+function segD(d,x,y,w,h,t,on,off){const m=SEGS[d],g=Math.max(.6,t/6),hh=(h-t)/2,r=t/2;
+const sg=[[x+r+g,y,w-t-2*g,t],[x+w-t,y+r+g,t,hh-2*g],[x+w-t,y+hh+r+g,t,hh-2*g],[x+r+g,y+h-t,w-t-2*g,t],[x,y+hh+r+g,t,hh-2*g],[x,y+r+g,t,hh-2*g],[x+r+g,y+hh,w-t-2*g,t]];
+return sg.map((q,i)=>(m>>i)&1||off?`<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" rx="${r}" fill="${(m>>i)&1?on:off}"/>`:'').join('')}
+function segN(v,cx,cy,w,h,t,gap,on,off){const x0=cx-(2*w+gap)/2,y0=cy-h/2;return segD(Math.floor(v/10)%10,x0,y0,w,h,t,on,off)+segD(v%10,x0+w+gap,y0,w,h,t,on,off)}
+function clockSvg(st,acc){const H=10,M=8,face='#0B0F14';let o='<svg viewBox="0 0 104 50" aria-hidden="true">';
+[[26,true],[78,false]].forEach(([cx,hrs])=>{const v=hrs?H:M;o+=`<circle cx="${cx}" cy="25" r="24" fill="${st===3?'#000':face}"/>`;
+const arc=(r,frac,col,w)=>{const a=frac*2*Math.PI,x=cx+Math.sin(a)*r,y=25-Math.cos(a)*r;return frac>=.999?`<circle cx="${cx}" cy="25" r="${r}" fill="none" stroke="${col}" stroke-width="${w}"/>`:`<path d="M${cx} ${25-r} A${r} ${r} 0 ${frac>.5?1:0} 1 ${x} ${y}" fill="none" stroke="${col}" stroke-width="${w}"/>`};
+if(st===0){o+=arc(23,1,'#1E232B',1.2)+arc(23,.33,acc,1.2)+segN(v,cx,25,12.5,23,3,1.6,'#fff','#161A21')}
+else if(st===1){for(let i=0;i<12;i++){const a=i*Math.PI/6,r1=i%3?19.5:17.5;o+=`<line x1="${cx+Math.sin(a)*22.5}" y1="${25-Math.cos(a)*22.5}" x2="${cx+Math.sin(a)*r1}" y2="${25-Math.cos(a)*r1}" stroke="#fff" stroke-width="${i%3?1:1.6}" stroke-linecap="round"/>`}
+const hd=(a,L,w,c)=>`<line x1="${cx}" y1="25" x2="${cx+Math.sin(a)*L}" y2="${25-Math.cos(a)*L}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+o+=hd((H%12+M/60)*Math.PI/6,12,2.6,'#fff')+hd(M*Math.PI/30,18,1.8,'#fff')+hd(.7*Math.PI,20,.8,acc)+`<circle cx="${cx}" cy="25" r="2" fill="${acc}"/>`}
+else if(st===2){const col=hrs?acc:mix(acc,'#FF4FA3',.45);o+=arc(20.5,1,mix(col,face,.82),3)+arc(20.5,hrs?(H%12+M/60)/12:M/60,col,3)+segN(v,cx,25,10,19,2.4,1.4,'#fff','#161A21')}
+else{o+=segN(v,cx,25,12.5,23,3.6,1.8,'#5A2404','#1E0E04').replace(/#5A2404/g,'#FF8A2A')}});
+return o+(st===0||st===3?`<circle cx="52" cy="21" r="1.2" fill="${st===3?'#FF8A2A':acc}"/><circle cx="52" cy="29" r="1.2" fill="${st===3?'#FF8A2A':acc}"/>`:'')+'</svg>'}
+function renderClocks(){const g=$('#clocks');if(!g)return;g.innerHTML='';const cur=S.cfg.clockStyle|0,acc=S.cfg.iris||'#5AA9FF';
+CLOCKS.forEach((n,i)=>{const b=document.createElement('button');b.className='ck'+(i===cur?' on':'');b.setAttribute('aria-pressed',i===cur);b.innerHTML=clockSvg(i,acc)+n;
+b.onclick=async()=>{S.cfg.clockStyle=i;renderClocks();await post('/api/config',{clockStyle:i,save:true});toast('Zegar: '+n)};g.appendChild(b)})}
 function renderIcons(){const g=$('#icons');if(g.children.length)return;S.ikony.forEach(x=>{const b=document.createElement('button');b.className='icn';b.innerHTML=`<i aria-hidden="true">${ICO[x.id]||'•'}</i>${x.nazwa}`;b.onclick=()=>{post(`/api/icon?i=${x.id}&s=${idur}`);toast(`${x.nazwa} przez ${idur>=60?'1,5 min':idur+' s'}`)};g.appendChild(b)})}
 function fillForm(){const c=S.cfg;['#n-from','#n-to'].forEach(q=>{const e=$(q);if(!e.options.length)for(let h=0;h<24;h++){const o=document.createElement('option');o.value=h;o.textContent=(h<10?'0':'')+h+':00';e.appendChild(o)}});const dm=$('#o-m');if(!dm.options.length)S.miny.forEach(m=>{const o=document.createElement('option');o.value=m.id;o.textContent=m.nazwa;dm.appendChild(o)});
 $$('[data-k]').forEach(el=>{const k=el.dataset.k;if(el.type==='checkbox')el.checked=!!c[k];else el.value=c[k];showV(el)});
@@ -308,7 +334,7 @@ function tick(){const d=new Date();$('#clk').textContent=d.toLocaleTimeString('p
 function showV(el){const v=el.parentNode.querySelector('.v');if(v&&el.type==='range')v.textContent=el.value+(el.dataset.u||'')}
 function val(el){if(el.type==='checkbox')return el.checked;if(el.type==='range'||el.dataset.n||el.dataset.k.startsWith('rot'))return parseInt(el.value);return el.value}
 function setDirty(d){dirty=d;$('#savebar').classList.toggle('show',d&&$('#t-wyglad').classList.contains('on'))}
-$$('[data-k]').forEach(el=>el.addEventListener('input',()=>{showV(el);const k=el.dataset.k,v=val(el);S.cfg[k]=v;renderFace();if(['iris','pupil','bg','heart','star','irisSize','pupilSize','blush'].includes(k)){renderMoods();renderStyles()}
+$$('[data-k]').forEach(el=>el.addEventListener('input',()=>{showV(el);const k=el.dataset.k,v=val(el);S.cfg[k]=v;renderFace();if(['iris','pupil','bg','heart','star','irisSize','pupilSize','blush'].includes(k)){renderMoods();renderStyles();if(k==='iris')renderClocks()}
 if(k==='spiFast'){if(!ask(v?'Włączyć szybki tryb ekranów? Panda uruchomi się ponownie. Jeśli obraz będzie zniekształcony, wyłącz go z powrotem.':'Wrócić do zwykłej szybkości? Panda uruchomi się ponownie.')){el.checked=!v;return}post('/api/config',{spiFast:v});toast('Panda uruchamia się ponownie');setTimeout(load,6000);return}
 if(k==='autoUpdate'){post('/api/config',{autoUpdate:v,save:true});toast(v?'Automatyczne aktualizacje włączone':'Automatyczne aktualizacje wyłączone');return}
 setDirty(true);clearTimeout(tmr);tmr=setTimeout(()=>post('/api/config',{[k]:v}),120)}));
@@ -322,7 +348,7 @@ async function installUpd(){if(!ask('Zainstalować nową wersję? Panda uruchomi
 $$('#dur button').forEach(b=>b.onclick=()=>{$$('#dur button').forEach(x=>x.classList.remove('on'));b.classList.add('on');dur=+b.dataset.s});
 $$('#idur button').forEach(b=>b.onclick=()=>{$$('#idur button').forEach(x=>x.classList.remove('on'));b.classList.add('on');idur=+b.dataset.s});
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$$('.tab').forEach(t=>t.classList.remove('on'));$('#t-'+b.dataset.t).classList.add('on');setDirty(dirty)});
-async function load(){try{const r=await fetch('/api/state');S=await r.json();setDirty(false);fillForm();renderFace();renderMoods();renderStyles();renderIcons();renderConn();online(true)}catch(e){online(false);$('#now').textContent='Panda nie odpowiada. Sprawdź, czy jest włączona.'}}
+async function load(){try{const r=await fetch('/api/state');S=await r.json();setDirty(false);fillForm();renderFace();renderMoods();renderStyles();renderClocks();renderIcons();renderConn();online(true)}catch(e){online(false);$('#now').textContent='Panda nie odpowiada. Sprawdź, czy jest włączona.'}}
 async function poll(){if(!S)return;try{const r=await fetch('/api/state?lite=1');const n=await r.json();S.net=n.net;S.update=n.update;S.fw=n.fw;S.noc=n.noc;S.fps=n.fps;
 if(n.mina!==S.mina||n.widoczna!==S.widoczna){S.mina=n.mina;S.widoczna=n.widoczna;renderMoods();renderFace()}
 if(!dirty&&n.cfg.style!==S.cfg.style){S.cfg=n.cfg;renderFace();renderMoods();renderStyles();fillForm()}renderConn();online(true)}catch(e){online(false)}}
